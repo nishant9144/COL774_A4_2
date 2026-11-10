@@ -77,12 +77,16 @@ def batches(x, y, bs, device, shuffle, rng=None, flip=False, fraction=1.0):
 
 @torch.no_grad()
 def accuracy(model, x, y, device, bs=256):
+    """Public accuracy exactly as check_part_c.py computes it: eval mode,
+    float32, no TF32."""
     model.eval()
+    tf32 = torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32
+    torch.backends.cudnn.allow_tf32 = torch.backends.cuda.matmul.allow_tf32 = False
     correct = 0
     for xb, yb in batches(x, y, bs, device, shuffle=False):
-        with torch.autocast("cuda", dtype=torch.float16):
-            f = model(xb).float().view(-1)
-        correct += int(((f >= 0).float() * 2 - 1 == yb).sum())
+        f = model(xb).float().view(-1)
+        correct += int((torch.where(f >= 0, 1.0, -1.0) == yb).sum())
+    torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32 = tf32
     return correct / len(y)
 
 
@@ -117,7 +121,7 @@ def prune_to(params, masks, sparsity):
     """Zero (and freeze) the globally smallest weights until `sparsity` of all
     prunable weights are zero. Already-frozen weights stay frozen."""
     total = sum(w.numel() for _, w, _ in params)
-    k = int(total * sparsity)
+    k = int(total * sparsity)  # params excludes the head, so this is its share
     if k <= 0:
         return
     scores = [torch.where(masks[n].bool(), effective_magnitude(w, bn), torch.zeros_like(w))
@@ -127,6 +131,13 @@ def prune_to(params, masks, sparsity):
     for (n, w, _), s in zip(params, scores):
         masks[n] &= s > thresh
         w.mul_(masks[n])
+
+
+@torch.no_grad()
+def freeze_zeros(params, masks):
+    """Weights that are exactly zero (e.g. shrunk head weights) stay zero."""
+    for n, w, _ in params:
+        masks[n] &= w != 0
 
 
 @torch.no_grad()
@@ -156,7 +167,7 @@ def train_epoch(model, head, params, masks, opt, sched, data, cfg, device, rng, 
                           fraction=cfg["train_fraction"]):
         if time.time() > deadline:
             return False
-        with torch.autocast("cuda", dtype=torch.float16):
+        with torch.autocast(device, dtype=torch.float16, enabled=device == "cuda"):
             f = model(xb).float().view(-1)
         loss = F.relu(1 - yb * f).mean()  # hinge loss: only support vectors push
         opt.zero_grad(set_to_none=True)
@@ -176,7 +187,7 @@ def main(argv, cfg=CFG):
     input_path, out_dir = argv[1], argv[2]
     os.makedirs(out_dir, exist_ok=True)
     deadline = START + cfg["budget_hours"] * 3600
-    device = "cuda"
+    device = "cuda" if torch.cuda.is_available() else "cpu"  # cpu only for smoke tests
     torch.manual_seed(cfg["seed"])
     rng = np.random.default_rng(cfg["seed"])
 
@@ -188,12 +199,15 @@ def main(argv, cfg=CFG):
     model = model.to(device)
     head = model.head[-1]
     params = prunable(model)
+    # the SVM head (512 weights) is sparsified by its 1-norm shrink only, so the
+    # global magnitude ranking can never delete the output unit
+    to_prune = [p for p in params if p[1] is not head.weight]
     masks = {n: (w != 0) for n, w, _ in params}
     total = sum(w.numel() for _, w, _ in params)
 
     train = load_npz(os.path.join(input_path, "train.npz"))
     xv, yv = load_npz(os.path.join(input_path, "public_test.npz"))
-    train_epoch.scaler = torch.amp.GradScaler("cuda")
+    train_epoch.scaler = torch.amp.GradScaler(device, enabled=device == "cuda")
     steps_per_epoch = math.ceil(len(train[1]) * cfg["train_fraction"] / cfg["batch_size"])
 
     history = []
@@ -229,7 +243,8 @@ def main(argv, cfg=CFG):
     s_f = cfg["final_sparsity"]
     for t in range(1, cfg["stages"] + 1):
         sparsity = s_f * (1 - (1 - t / cfg["stages"]) ** 3)  # cubic schedule
-        prune_to(params, masks, sparsity)
+        freeze_zeros(params, masks)
+        prune_to(to_prune, masks, sparsity)
         if not run_epochs(cfg["epochs_per_stage"], cfg["lr"]):
             break
         checkpoint(f"stage{t}", sparsity)

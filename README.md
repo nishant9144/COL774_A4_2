@@ -4,7 +4,7 @@
 |---|---|---|
 | `mmnn_a.py` | (a) | Algorithm 1 from first principles (numpy): tanh MLP, hinge loss on a linear SVM head, soft-threshold shrink, freezing and backward cascade, `trace.txt` with the stopping criterion. |
 | `mmnn_b.py` | (b) | Competitive sparse network within the 10-minute budget (numpy only). |
-| `training.py` | (c) | Sparse GenderInception on CelebA (PyTorch, Kaggle T4). **Draft, not yet run.** |
+| `training.py` | (c) | Sparse GenderInception on CelebA (PyTorch, Kaggle T4). Smoke-tested only; **not yet trained on Kaggle**. |
 | `tools/` | | Verification and experiment scripts (not part of the submission). |
 
 Course material (statement PDF, datasets, checker scripts, reference weights)
@@ -89,3 +89,23 @@ Timings are on an i7-1255U; the deadline is wall-clock, so a slower grader
 CPU means fewer restarts, not an overrun.
 
 See `docs/part_b_experiments.md` for the search, including what did not work.
+
+## Part (c): status
+
+`training.py` starts from `base_model.pt`, adapts it to the hinge loss on
+`head[-1]` (with the 1-norm shrink on the head), then prunes gradually: a
+cubic schedule up to 99.7 % zero weights, ranked globally by magnitude (conv
+weights scaled by their batch-norm gain), with masks re-applied after every
+optimiser step. After each stage it scores the public test in float32 without
+TF32, as `check_part_c.py` does, and keeps the sparsest model with public
+accuracy >= 0.975 in `sparse_model.pt`. `progress.json` records every stage
+for the report.
+
+Verified: a CPU smoke run with the dataset's real `model.py` (24,373,088
+weights) and a few hundred random images. All stages run, and the saved state
+dict loads with `strict=True`. K follows the schedule. Not verified: accuracy,
+sparsity reached and run time on real data. Those need a Kaggle T4 run:
+
+```
+!python training.py /kaggle/input/celeba-dataset-for-max-margin-neural-networks /kaggle/working
+```
