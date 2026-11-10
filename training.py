@@ -1,25 +1,30 @@
 """COL774 A4.2 part (c): sparse GenderInception (InceptionV3) on CelebA.
 
-    python training.py input_path output_path
+    python training.py input_path output_path ['{"cfg_key": value, ...}']
 
 input_path holds train.npz, public_test.npz, model.py and base_model.pt (the
 Kaggle dataset directory). Writes output_path/sparse_model.pt, the state dict
 of a GenderInception whose pruned conv / linear weights are exact zeros, and
-progress.json with the search history (for the report).
+progress.json with the search history (for the report). The optional third
+argument overrides entries of CFG (used only for comparison runs).
 
 Method (starting from base_model.pt):
   * loss: hinge loss on the SVM head f = head[-1], labels in {-1, +1}, plus the
     1-norm margin constraint on the head applied as a proximal shrink after
     every optimiser step (Section B.5 / B.7 of the statement);
   * sparsification: gradual magnitude pruning. The fraction of zero weights
-    follows a cubic schedule towards `final_sparsity`; at every pruning step
+    follows a cubic schedule towards `final_sparsity`; at every pruning stage
     the smallest weights (by effective magnitude, |w| scaled by the following
     batch-norm gain for convolutions) over all conv and linear layers are set
     to zero and frozen with a binary mask. Masks are re-applied after every
-    optimiser step, so momentum cannot revive a frozen weight;
-  * after every pruning stage the model is fine-tuned briefly and evaluated on
-    public_test.npz. The sparsest model whose public accuracy is at least
-    `target_acc` (a safety margin above the 0.97 gate) is written to disk.
+    optimiser step, so momentum cannot revive a frozen weight, and weights
+    that are exactly zero at the end of an epoch are frozen (Section B.6);
+  * every pruning stage is followed by fine-tuning, and the model is evaluated
+    on public_test.npz after every epoch. The sparsest model whose public
+    accuracy is at least `target_acc` (a safety margin above the 0.97 gate) is
+    written to disk.
+With lam_hidden > 0 and stages = 0 the script instead runs the plain method of
+Section B.7 (shrink of every weight, freezing), for comparison in the report.
 A wall-clock guard stops well inside the 12 h Kaggle session.
 """
 
@@ -41,9 +46,10 @@ CFG = {
     "lr": 0.01,                 # SGD + Nesterov momentum, cosine within each stage
     "momentum": 0.9,
     "lam_head": 1e-4,           # 1-norm margin constraint on the SVM head
-    "dense_epochs": 1,          # hinge-loss adaptation of the head before pruning
+    "lam_hidden": 0.0,          # 1-norm shrink of all other weights (0 = off)
+    "hinge_epochs": 1,          # hinge-loss adaptation of the head before pruning
     "stages": 24,               # pruning stages
-    "epochs_per_stage": 1,
+    "epochs_per_stage": 2,
     "final_sparsity": 0.997,    # fraction of zero weights at the last stage
     "finetune_epochs": 2,       # after the last stage
     "target_acc": 0.975,        # public accuracy required to keep a model
@@ -147,8 +153,8 @@ def apply_masks(params, masks):
 
 
 @torch.no_grad()
-def shrink_head(head, c):
-    w = head.weight
+def shrink(w, c):
+    """Soft-thresholding S_c of Eq. (13): every entry moves c towards zero."""
     w.copy_(torch.sign(w) * torch.clamp(w.abs() - c, min=0))
 
 
@@ -159,10 +165,13 @@ def count_nonzero(params):
 # ----------------------------------------------------------------------------
 # training
 
-def train_epoch(model, head, params, masks, opt, sched, data, cfg, device, rng, deadline):
+def train_epoch(model, head, params, masks, opt, sched, scaler, data, cfg, device, rng,
+                deadline):
+    """One pass of hinge-loss training. After every optimiser step: the 1-norm
+    shrink, then the masks. At the end of the epoch new zeros are frozen.
+    Returns False if the deadline was hit."""
     x, y = data
     model.train()
-    scaler = train_epoch.scaler
     for xb, yb in batches(x, y, cfg["batch_size"], device, True, rng, flip=True,
                           fraction=cfg["train_fraction"]):
         if time.time() > deadline:
@@ -174,13 +183,21 @@ def train_epoch(model, head, params, masks, opt, sched, data, cfg, device, rng, 
         scaler.scale(loss).backward()
         scaler.step(opt)
         scaler.update()
+        lr = opt.param_groups[0]["lr"]  # the step size just used
         sched.step()
-        shrink_head(head, opt.param_groups[0]["lr"] * cfg["lam_head"])
+        for _, w, _ in params:
+            lam = cfg["lam_head"] if w is head.weight else cfg["lam_hidden"]
+            if lam > 0:
+                shrink(w, lr * lam)
         apply_masks(params, masks)
+    freeze_zeros(params, masks)
     return True
 
 
-train_epoch.scaler = None
+def save(model, path):
+    """Atomic write, so an interrupted save never leaves a broken file."""
+    torch.save(model.state_dict(), path + ".tmp")
+    os.replace(path + ".tmp", path)
 
 
 def main(argv, cfg=CFG):
@@ -188,6 +205,7 @@ def main(argv, cfg=CFG):
     os.makedirs(out_dir, exist_ok=True)
     deadline = START + cfg["budget_hours"] * 3600
     device = "cuda" if torch.cuda.is_available() else "cpu"  # cpu only for smoke tests
+    torch.backends.cudnn.benchmark = True  # fixed input size: pick the fastest kernels
     torch.manual_seed(cfg["seed"])
     rng = np.random.default_rng(cfg["seed"])
 
@@ -201,58 +219,57 @@ def main(argv, cfg=CFG):
     params = prunable(model)
     # the SVM head (512 weights) is sparsified by its 1-norm shrink only, so the
     # global magnitude ranking can never delete the output unit
-    to_prune = [p for p in params if p[1] is not head.weight]
+    hidden = [p for p in params if p[1] is not head.weight]
     masks = {n: (w != 0) for n, w, _ in params}
     total = sum(w.numel() for _, w, _ in params)
 
     train = load_npz(os.path.join(input_path, "train.npz"))
     xv, yv = load_npz(os.path.join(input_path, "public_test.npz"))
-    train_epoch.scaler = torch.amp.GradScaler(device, enabled=device == "cuda")
+    scaler = torch.amp.GradScaler(device, enabled=device == "cuda")
     steps_per_epoch = math.ceil(len(train[1]) * cfg["train_fraction"] / cfg["batch_size"])
 
     history = []
     best = {"K": None}
     out_file = os.path.join(out_dir, "sparse_model.pt")
 
-    def checkpoint(stage, sparsity):
+    def checkpoint(label, sparsity):
         acc = accuracy(model, xv, yv, device)
         K = count_nonzero(params)
-        history.append({"stage": stage, "target_sparsity": sparsity, "public_acc": acc, "K": K,
+        history.append({"stage": label, "target_sparsity": sparsity, "public_acc": acc, "K": K,
                         "hours": (time.time() - START) / 3600})
         if acc >= cfg["target_acc"] and (best["K"] is None or K < best["K"]):
-            best.update(K=K, acc=acc, stage=stage)
-            torch.save(model.state_dict(), out_file)
+            best.update(K=K, acc=acc, stage=label)
+            save(model, out_file)
         with open(os.path.join(out_dir, "progress.json"), "w") as f:
             json.dump({"cfg": cfg, "total_weights": total, "best": best, "history": history}, f,
                       indent=1)
 
-    def run_epochs(n, lr):
+    def run_epochs(label, n, lr, sparsity):
+        """n epochs with one optimiser and one cosine schedule, a checkpoint
+        after each. Returns False if the deadline was hit."""
         opt = torch.optim.SGD(model.parameters(), lr=lr, momentum=cfg["momentum"], nesterov=True)
-        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=n * steps_per_epoch)
-        for _ in range(n):
-            if not train_epoch(model, head, params, masks, opt, sched, train, cfg, device, rng,
-                               deadline):
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, n * steps_per_epoch))
+        for e in range(1, n + 1):
+            if not train_epoch(model, head, params, masks, opt, sched, scaler, train, cfg, device,
+                               rng, deadline):
                 return False
+            checkpoint(f"{label}.{e}", sparsity)
         return True
 
     checkpoint("dense", 0.0)  # base_model.pt passes the gate, so a valid file exists early
-    if not run_epochs(cfg["dense_epochs"], cfg["lr"]):
+    if not run_epochs("hinge", cfg["hinge_epochs"], cfg["lr"], 0.0):
         return
-    checkpoint("dense-hinge", 0.0)
 
     s_f = cfg["final_sparsity"]
     for t in range(1, cfg["stages"] + 1):
         sparsity = s_f * (1 - (1 - t / cfg["stages"]) ** 3)  # cubic schedule
-        freeze_zeros(params, masks)
-        prune_to(to_prune, masks, sparsity)
-        if not run_epochs(cfg["epochs_per_stage"], cfg["lr"]):
+        prune_to(hidden, masks, sparsity)
+        if not run_epochs(f"stage{t}", cfg["epochs_per_stage"], cfg["lr"], sparsity):
             break
-        checkpoint(f"stage{t}", sparsity)
         if history[-1]["public_acc"] < cfg["target_acc"] - 0.02:
             break  # pruned too far for fine-tuning to recover; stop going sparser
-    run_epochs(cfg["finetune_epochs"], cfg["lr"] / 3)
-    checkpoint("finetune", history[-1]["target_sparsity"])
+    run_epochs("finetune", cfg["finetune_epochs"], cfg["lr"] / 3, history[-1]["target_sparsity"])
 
 
 if __name__ == "__main__":
-    main(sys.argv)
+    main(sys.argv, dict(CFG, **json.loads(sys.argv[3])) if len(sys.argv) > 3 else CFG)

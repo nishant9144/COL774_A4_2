@@ -75,8 +75,13 @@ def scores(W, X, chunk=50000):
     return np.concatenate([forward(W, X[s:s + chunk])[1] for s in range(0, len(X), chunk)])
 
 
+def mistakes(f, y):
+    """Misclassified examples: the prediction is +1 where f >= 0, else -1."""
+    return int(np.sum(np.where(f >= 0, 1, -1) != y))
+
+
 def errors(W, X, y):
-    return int(np.sum(np.where(scores(W, X) >= 0, 1, -1) != y))
+    return mistakes(scores(W, X), y)
 
 
 def nonzero(W):
@@ -108,15 +113,16 @@ def freeze_and_cascade(W, M):
     """Freeze exact zeros, fold constant units forward, then remove dead
     units from the head backwards.
 
-    A unit whose inputs are all frozen outputs the constant tanh(bias): that
-    constant is added to the biases of the next layer and the unit removed.
-    A unit whose outgoing weights are all frozen is dead (Algorithm 1)."""
+    A unit whose inputs are all frozen outputs the constant tanh(bias) (0 if
+    its bias is 0): that constant is added to the biases of the next layer and
+    the unit removed. A unit whose outgoing weights are all frozen is dead
+    (Algorithm 1)."""
     L = len(W)
     for l in range(L):
         M[l][1:][W[l][1:] == 0] = 0
         W[l] *= M[l]
     for l in range(L - 1):
-        const = np.all(M[l][1:] == 0, axis=0) & (W[l][0] != 0)
+        const = np.all(M[l][1:] == 0, axis=0)
         if const.any():
             W[l + 1][0] += np.tanh(W[l][0, const]) @ W[l + 1][1:][const]
             M[l + 1][0][W[l + 1][0] != 0] = 1
@@ -188,52 +194,46 @@ class Trainer:
         self.best.offer(self.W, Mv + K, Mv, K, self.cfg, self.restart, self.epochs_done)
 
     def prune(self):
-        """Greedy pruning: zero a weight when that costs fewer training
-        mistakes than one test mistake is worth (rows-weighted)."""
+        """Greedy pruning: visit the weights from the smallest and freeze one
+        at zero when that costs fewer training mistakes than one test mistake
+        is worth. Removing one weight changes one column of one layer, so its
+        effect is computed from cached activations, not a full forward pass."""
         X, y, W, M = self.X, self.y, self.W, self.M
         L = len(W)
         tol = len(y) / self.cfg["test_size"]
-        # cached pre-activations Z[l] and inputs A[l] of every layer
-        A, Z = [X], []
+        A, Z = [X], []  # input A[l] and pre-activation Z[l] of every layer
         for l in range(L):
             Z.append(A[l] @ W[l][1:] + W[l][0])
             if l < L - 1:
                 A.append(np.tanh(Z[l]))
-        base = int(np.sum(np.where(Z[-1][:, 0] >= 0, 1, -1) != y))
-        cands = sorted(((abs(float(W[l][i, j])), l, i, j)
-                        for l in range(L) for i, j in zip(*np.nonzero(W[l]))))
+        base = mistakes(Z[-1][:, 0], y)
+        cands = sorted((abs(float(W[l][i, j])), l, i, j)
+                       for l in range(L) for i, j in zip(*np.nonzero(W[l])))
         for _, l, i, j in cands:
             if self.out_of_time():
                 break
             w = W[l][i, j]
-            if w == 0:
+            if w == 0:  # already removed by a cascade
                 continue
-            # remove the weight: only column j of Z[l] changes, then propagate
-            zj = Z[l][:, j] - (w * A[l][:, i - 1] if i > 0 else w)
-            newZ, newA = {l: zj}, {}
+            zj = Z[l][:, j] - (w * A[l][:, i - 1] if i > 0 else w)  # new column j of Z[l]
+            f, newZ, newA = zj, [], []  # newZ, newA: new Z[l+1:] and A[l+2:]
             if l < L - 1:
                 aj = np.tanh(zj)
-                newA[l + 1] = aj
-                zn = Z[l + 1] + np.outer(aj - A[l + 1][:, j], W[l + 1][j + 1])
-                newZ[l + 1] = zn
+                f = Z[l + 1] + np.outer(aj - A[l + 1][:, j], W[l + 1][j + 1])
+                newZ.append(f)
                 for k in range(l + 2, L):
-                    newA[k] = np.tanh(newZ[k - 1])
-                    newZ[k] = newA[k] @ W[k][1:] + W[k][0]
-            f = newZ[L - 1][:, 0] if l < L - 1 else zj
-            e = int(np.sum(np.where(f >= 0, 1, -1) != y))
+                    newA.append(np.tanh(f))
+                    f = newA[-1] @ W[k][1:] + W[k][0]
+                    newZ.append(f)
+                f = f[:, 0]
+            e = mistakes(f, y)
             if e - base < tol:
                 base = e
-                W[l][i, j] = 0
-                M[l][i, j] = 0
+                W[l][i, j] = M[l][i, j] = 0
                 Z[l][:, j] = zj
-                for k, v in newZ.items():
-                    if k != l:
-                        Z[k] = v
-                for k, v in newA.items():
-                    if k == l + 1:
-                        A[k][:, j] = v
-                    else:
-                        A[k] = v
+                if l < L - 1:
+                    A[l + 1][:, j] = aj
+                Z[l + 1:], A[l + 2:] = newZ, newA
                 freeze_and_cascade(W, M)  # dead units do not change the output
 
     def run(self):
