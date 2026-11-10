@@ -1,0 +1,8 @@
+[seed 0] after sparse phase: M_val 33 K 161
+    layer 1: live units 11, fan-in of live units [2, 2, 3, 3, 3, 3, 4, 4, 5, 6, 10]
+    layer 2: live units 8, fan-in of live units [11, 11, 11, 11, 11, 11, 11, 11]
+    layer 3: live units 1, fan-in of live units [8]
+[seed 0] final: M_val 33 K 119
+    layer 1: live units 11, fan-in of live units [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5]
+    layer 2: live units 8, fan-in of live units [10, 11, 11, 11, 11, 11, 11, 11]
+    layer 3: live units 1, fan-in of live units [8]

@@ -1,0 +1,9 @@
+{
+ "note": "Final mmnn_b.py (commit e7715d0). Released data: a plain `python -I mmnn_b.py <data> <out>` run (480.2 s, nothing printed), scored by check_part_b.py on public_test.npz, which the program also uses for selection. Generated sets: tools/make_synthetic.py with seeds 1-3 (labels flipped for 1 and 3), selection on their public_test.npz, scored by forward_pass.py on their private_test.npz, which the program never sees. Logs: logs/e2e2_final_*.txt.",
+ "rows": [
+  {"data": "released synthetic_binary", "selection_S": 139, "M": 32, "K": 107, "S": 139, "scored_on": "public test (also used for selection)"},
+  {"data": "generated, seed 1, labels flipped", "selection_S": 145, "M": 40, "K": 107, "S": 147, "scored_on": "held-out test"},
+  {"data": "generated, seed 2", "selection_S": 145, "M": 37, "K": 109, "S": 146, "scored_on": "held-out test"},
+  {"data": "generated, seed 3, labels flipped", "selection_S": 137, "M": 33, "K": 107, "S": 140, "scored_on": "held-out test"}
+ ]
+}

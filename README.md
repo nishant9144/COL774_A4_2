@@ -108,7 +108,9 @@ See `docs/part_b_experiments.md` for the search, including what did not work.
 `head[-1]` (with the 1-norm shrink on the head), then prunes gradually: 24
 stages of a cubic schedule up to 99.7 % zero weights, each followed by 2
 epochs of fine-tuning. Weights are ranked globally by magnitude, with conv
-weights scaled by their batch-norm gain. Masks are re-applied after every
+weights scaled by their batch-norm gain, and no layer may become sparser than
+a fifth of the average density (without this floor a CPU test emptied both
+hidden head layers, which cuts the network). Masks are re-applied after every
 optimiser step, and exact zeros are frozen at the end of every epoch. After
 every epoch it scores the public test as `check_part_c.py` does (eval mode,
 float32, no TF32) and keeps the sparsest model with public accuracy >= 0.975
@@ -134,3 +136,24 @@ and run time on real data. Those need a Kaggle T4 run:
 ```
 !python training.py /kaggle/input/celeba-dataset-for-max-margin-neural-networks /kaggle/working
 ```
+
+## Report
+
+`report/report.pdf` is built from `report/report.template.html`. Every table
+in it is generated from the result files in `report/results/`, and the figures
+come from `report/make_figures.py`:
+
+```bash
+python -I tools/report_a_runs.py <synthetic_binary> <checker>/checker_weights/example_long_run/param.txt
+python -I tools/report_b_collect.py <synthetic_binary> <dir with the final w_*.npy>
+python -I report/make_figures.py
+python -I report/build_report.py    # prints the HTML to PDF with headless Chrome
+```
+
+`report_a_runs.py` runs the 21 part (a) experiments in parallel (about 7
+minutes). Part (b) uses the logs in `report/results/b/logs`.
+
+Still to do: the part (c) results. After the Kaggle run, copy `progress.json`
+to `report/results/c/`, run `tools/report_c_blocks.py <dataset dir>
+sparse_model.pt report/results/c/blocks.json`, and rebuild. The entry number
+on the title page is a placeholder.

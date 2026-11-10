@@ -1,0 +1,2 @@
+[seed 5] pipeline: S 198 M 49 K 149  (91s)
+[seed 5] after unit pass (4 tried, 8s): S 176 M 67 K 109  best S 176  layer-1 fan-in [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 10]

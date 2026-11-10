@@ -51,6 +51,7 @@ CFG = {
     "stages": 24,               # pruning stages
     "epochs_per_stage": 2,
     "final_sparsity": 0.997,    # fraction of zero weights at the last stage
+    "layer_floor": 0.2,         # no layer sparser than 1/5 of the average density
     "finetune_epochs": 2,       # after the last stage
     "target_acc": 0.975,        # public accuracy required to keep a model
     "train_fraction": 1.0,      # fraction of train.npz used per epoch
@@ -123,9 +124,12 @@ def effective_magnitude(w, bn):
 
 
 @torch.no_grad()
-def prune_to(params, masks, sparsity):
+def prune_to(params, masks, sparsity, floor):
     """Zero (and freeze) the globally smallest weights until `sparsity` of all
-    prunable weights are zero. Already-frozen weights stay frozen."""
+    prunable weights are zero. Already-frozen weights stay frozen. No layer
+    keeps fewer than `floor` times the average density (1 - sparsity) of its
+    weights: the global ranking could otherwise empty a whole layer (e.g. a
+    head layer, whose weights are small) and cut every path to the output."""
     total = sum(w.numel() for _, w, _ in params)
     k = int(total * sparsity)  # params excludes the head, so this is its share
     if k <= 0:
@@ -135,7 +139,11 @@ def prune_to(params, masks, sparsity):
     flat = torch.cat([s.flatten().float() for s in scores])
     thresh = torch.kthvalue(flat.cpu(), k).values.item()
     for (n, w, _), s in zip(params, scores):
-        masks[n] &= s > thresh
+        keep = s > thresh
+        least = math.ceil(floor * (1 - sparsity) * w.numel())
+        if int(keep.sum()) < least:  # keep this layer's `least` largest weights instead
+            keep = s >= torch.topk(s.flatten(), least).values[-1]
+        masks[n] &= keep
         w.mul_(masks[n])
 
 
@@ -263,7 +271,7 @@ def main(argv, cfg=CFG):
     s_f = cfg["final_sparsity"]
     for t in range(1, cfg["stages"] + 1):
         sparsity = s_f * (1 - (1 - t / cfg["stages"]) ** 3)  # cubic schedule
-        prune_to(hidden, masks, sparsity)
+        prune_to(hidden, masks, sparsity, cfg["layer_floor"])
         if not run_epochs(f"stage{t}", cfg["epochs_per_stage"], cfg["lr"], sparsity):
             break
         if history[-1]["public_acc"] < cfg["target_acc"] - 0.02:

@@ -1,0 +1,2 @@
+[seed 0] pipeline: S 139 M 32 K 107  (81s)
+[seed 0] after unit pass (0 tried, 5s): S 139 M 32 K 107  best S 139  layer-1 fan-in [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]

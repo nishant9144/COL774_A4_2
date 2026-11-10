@@ -1,0 +1,1179 @@
+{
+ "params": {
+  "epochs": 50,
+  "batch_size": 64,
+  "arch": [
+   10,
+   64,
+   32,
+   1
+  ],
+  "adaptive": true,
+  "eta0": 1.0,
+  "activation": 1,
+  "seed": 42,
+  "lam_head": 0.002,
+  "lam_hidden": 0.0001,
+  "E_w": 15,
+  "patience": 3
+ },
+ "loss": "svm",
+ "sizes": [
+  704,
+  2080,
+  33
+ ],
+ "stop_epoch": 42,
+ "epochs": [
+  {
+   "epoch": 1,
+   "hinge": 1.0117596769654749,
+   "J": 1.0364359094941613,
+   "logistic": 0.749508567618312,
+   "train_acc": 0.49814,
+   "val_acc": 0.499,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 186827,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 2,
+   "hinge": 0.9753205373241587,
+   "J": 1.0102045962764903,
+   "logistic": 0.7314041038857511,
+   "train_acc": 0.52297,
+   "val_acc": 0.522,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 178758,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 3,
+   "hinge": 0.5674341848009734,
+   "J": 0.6138112245196014,
+   "logistic": 0.5102502284085814,
+   "train_acc": 0.73533,
+   "val_acc": 0.7312,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 121282,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 4,
+   "hinge": 0.020703261882237103,
+   "J": 0.13063296311514727,
+   "logistic": 0.07899371012622065,
+   "train_acc": 0.995335,
+   "val_acc": 0.99495,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 9173,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 5,
+   "hinge": 0.00563572241394692,
+   "J": 0.1331825241717594,
+   "logistic": 0.06283558750289076,
+   "train_acc": 0.998585,
+   "val_acc": 0.99845,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 1135,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 6,
+   "hinge": 0.004156437441641938,
+   "J": 0.1349335217922279,
+   "logistic": 0.05331143528678038,
+   "train_acc": 0.99876,
+   "val_acc": 0.99865,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 692,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 7,
+   "hinge": 0.0036353445234713054,
+   "J": 0.1368909506025729,
+   "logistic": 0.051492534390805034,
+   "train_acc": 0.998875,
+   "val_acc": 0.9987,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 677,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 8,
+   "hinge": 0.0031952168196904625,
+   "J": 0.1380025471419561,
+   "logistic": 0.04999704764889319,
+   "train_acc": 0.998895,
+   "val_acc": 0.99875,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 491,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 9,
+   "hinge": 0.002973866405280677,
+   "J": 0.1393259950063549,
+   "logistic": 0.04794387351624757,
+   "train_acc": 0.99892,
+   "val_acc": 0.9988,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 397,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 10,
+   "hinge": 0.0027749720477043683,
+   "J": 0.1406919947527825,
+   "logistic": 0.049055216362974025,
+   "train_acc": 0.998945,
+   "val_acc": 0.9988,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 427,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 11,
+   "hinge": 0.00242230164650949,
+   "J": 0.14190205475930245,
+   "logistic": 0.04625513905234817,
+   "train_acc": 0.998955,
+   "val_acc": 0.9988,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 543,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 12,
+   "hinge": 0.002338194070980384,
+   "J": 0.14393527201287493,
+   "logistic": 0.04652092652026068,
+   "train_acc": 0.99896,
+   "val_acc": 0.9988,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 347,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 13,
+   "hinge": 0.001969545370932529,
+   "J": 0.14570600929915517,
+   "logistic": 0.046430424320821714,
+   "train_acc": 0.998965,
+   "val_acc": 0.9988,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 317,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 14,
+   "hinge": 0.0017799617078260615,
+   "J": 0.14791145127081434,
+   "logistic": 0.04381523698143774,
+   "train_acc": 0.99898,
+   "val_acc": 0.9988,
+   "nonzero": [
+    704,
+    2080,
+    33
+   ],
+   "zeros": [
+    0,
+    0,
+    0
+   ],
+   "head_nonzero": 32,
+   "num_sv": 271,
+   "num_touched": 0,
+   "num_frozen": 0,
+   "stop": 0
+  },
+  {
+   "epoch": 15,
+   "hinge": 0.004222957323417431,
+   "J": 0.08979566240154244,
+   "logistic": 0.12803811761283665,
+   "train_acc": 0.998785,
+   "val_acc": 0.9986,
+   "nonzero": [
+    602,
+    1191,
+    28
+   ],
+   "zeros": [
+    102,
+    889,
+    5
+   ],
+   "head_nonzero": 27,
+   "num_sv": 2863,
+   "num_touched": 2863,
+   "num_frozen": 996,
+   "stop": 0
+  },
+  {
+   "epoch": 16,
+   "hinge": 0.00548478047079458,
+   "J": 0.07748228298849477,
+   "logistic": 0.1833911266854651,
+   "train_acc": 0.99871,
+   "val_acc": 0.9985,
+   "nonzero": [
+    546,
+    870,
+    25
+   ],
+   "zeros": [
+    158,
+    1210,
+    8
+   ],
+   "head_nonzero": 24,
+   "num_sv": 5351,
+   "num_touched": 6261,
+   "num_frozen": 1376,
+   "stop": 0
+  },
+  {
+   "epoch": 17,
+   "hinge": 0.005840329559537252,
+   "J": 0.07355266362020621,
+   "logistic": 0.18710801130374227,
+   "train_acc": 0.99863,
+   "val_acc": 0.99835,
+   "nonzero": [
+    457,
+    693,
+    20
+   ],
+   "zeros": [
+    247,
+    1387,
+    13
+   ],
+   "head_nonzero": 19,
+   "num_sv": 5213,
+   "num_touched": 7620,
+   "num_frozen": 1647,
+   "stop": 0
+  },
+  {
+   "epoch": 18,
+   "hinge": 0.006153363277338501,
+   "J": 0.07130238213720178,
+   "logistic": 0.1933181055180676,
+   "train_acc": 0.998515,
+   "val_acc": 0.99825,
+   "nonzero": [
+    418,
+    590,
+    19
+   ],
+   "zeros": [
+    286,
+    1490,
+    14
+   ],
+   "head_nonzero": 18,
+   "num_sv": 5918,
+   "num_touched": 8987,
+   "num_frozen": 1790,
+   "stop": 0
+  },
+  {
+   "epoch": 19,
+   "hinge": 0.006089218028886294,
+   "J": 0.0692517325247359,
+   "logistic": 0.2024166425617643,
+   "train_acc": 0.99855,
+   "val_acc": 0.9982,
+   "nonzero": [
+    390,
+    513,
+    15
+   ],
+   "zeros": [
+    314,
+    1567,
+    18
+   ],
+   "head_nonzero": 14,
+   "num_sv": 5384,
+   "num_touched": 9569,
+   "num_frozen": 1899,
+   "stop": 0
+  },
+  {
+   "epoch": 20,
+   "hinge": 0.005905216599578108,
+   "J": 0.06781703109847947,
+   "logistic": 0.20767755765263923,
+   "train_acc": 0.998535,
+   "val_acc": 0.99805,
+   "nonzero": [
+    361,
+    464,
+    15
+   ],
+   "zeros": [
+    343,
+    1616,
+    18
+   ],
+   "head_nonzero": 14,
+   "num_sv": 5401,
+   "num_touched": 9967,
+   "num_frozen": 1977,
+   "stop": 0
+  },
+  {
+   "epoch": 21,
+   "hinge": 0.006026775700826308,
+   "J": 0.06713391833998647,
+   "logistic": 0.21092278026195402,
+   "train_acc": 0.998545,
+   "val_acc": 0.99805,
+   "nonzero": [
+    346,
+    433,
+    14
+   ],
+   "zeros": [
+    358,
+    1647,
+    19
+   ],
+   "head_nonzero": 13,
+   "num_sv": 6289,
+   "num_touched": 10653,
+   "num_frozen": 2024,
+   "stop": 0
+  },
+  {
+   "epoch": 22,
+   "hinge": 0.0052629352498374995,
+   "J": 0.06544685858968124,
+   "logistic": 0.21535817475007002,
+   "train_acc": 0.998555,
+   "val_acc": 0.99805,
+   "nonzero": [
+    329,
+    370,
+    13
+   ],
+   "zeros": [
+    375,
+    1710,
+    20
+   ],
+   "head_nonzero": 12,
+   "num_sv": 4277,
+   "num_touched": 10879,
+   "num_frozen": 2105,
+   "stop": 0
+  },
+  {
+   "epoch": 23,
+   "hinge": 0.005354790666857719,
+   "J": 0.06496246431187724,
+   "logistic": 0.21689470224961274,
+   "train_acc": 0.99857,
+   "val_acc": 0.99815,
+   "nonzero": [
+    321,
+    363,
+    13
+   ],
+   "zeros": [
+    383,
+    1717,
+    20
+   ],
+   "head_nonzero": 12,
+   "num_sv": 4893,
+   "num_touched": 11012,
+   "num_frozen": 2120,
+   "stop": 0
+  },
+  {
+   "epoch": 24,
+   "hinge": 0.005185019085393277,
+   "J": 0.06412494675873312,
+   "logistic": 0.22093316033561627,
+   "train_acc": 0.998565,
+   "val_acc": 0.99815,
+   "nonzero": [
+    315,
+    349,
+    13
+   ],
+   "zeros": [
+    389,
+    1731,
+    20
+   ],
+   "head_nonzero": 12,
+   "num_sv": 4619,
+   "num_touched": 11268,
+   "num_frozen": 2140,
+   "stop": 0
+  },
+  {
+   "epoch": 25,
+   "hinge": 0.005321176014591928,
+   "J": 0.0636985106093185,
+   "logistic": 0.22330846350392422,
+   "train_acc": 0.99856,
+   "val_acc": 0.99815,
+   "nonzero": [
+    308,
+    341,
+    12
+   ],
+   "zeros": [
+    396,
+    1739,
+    21
+   ],
+   "head_nonzero": 11,
+   "num_sv": 5683,
+   "num_touched": 11826,
+   "num_frozen": 2156,
+   "stop": 0
+  },
+  {
+   "epoch": 26,
+   "hinge": 0.005315600914118094,
+   "J": 0.06319402346050482,
+   "logistic": 0.2259331597666985,
+   "train_acc": 0.99858,
+   "val_acc": 0.9982,
+   "nonzero": [
+    303,
+    324,
+    11
+   ],
+   "zeros": [
+    401,
+    1756,
+    22
+   ],
+   "head_nonzero": 10,
+   "num_sv": 6252,
+   "num_touched": 12288,
+   "num_frozen": 2179,
+   "stop": 0
+  },
+  {
+   "epoch": 27,
+   "hinge": 0.005438474818567816,
+   "J": 0.06285766617904145,
+   "logistic": 0.22827074041870482,
+   "train_acc": 0.998585,
+   "val_acc": 0.99815,
+   "nonzero": [
+    295,
+    313,
+    11
+   ],
+   "zeros": [
+    409,
+    1767,
+    22
+   ],
+   "head_nonzero": 10,
+   "num_sv": 7955,
+   "num_touched": 14138,
+   "num_frozen": 2198,
+   "stop": 0
+  },
+  {
+   "epoch": 28,
+   "hinge": 0.005287808332760176,
+   "J": 0.06231335764916643,
+   "logistic": 0.2298088259557966,
+   "train_acc": 0.99859,
+   "val_acc": 0.99805,
+   "nonzero": [
+    294,
+    305,
+    11
+   ],
+   "zeros": [
+    410,
+    1775,
+    22
+   ],
+   "head_nonzero": 10,
+   "num_sv": 7004,
+   "num_touched": 14762,
+   "num_frozen": 2207,
+   "stop": 0
+  },
+  {
+   "epoch": 29,
+   "hinge": 0.005205480850769487,
+   "J": 0.061856175507141564,
+   "logistic": 0.23008964048797642,
+   "train_acc": 0.9986,
+   "val_acc": 0.99815,
+   "nonzero": [
+    294,
+    296,
+    11
+   ],
+   "zeros": [
+    410,
+    1784,
+    22
+   ],
+   "head_nonzero": 10,
+   "num_sv": 6447,
+   "num_touched": 14922,
+   "num_frozen": 2216,
+   "stop": 0
+  },
+  {
+   "epoch": 30,
+   "hinge": 0.005080553788577669,
+   "J": 0.061371876115237825,
+   "logistic": 0.23190202520746053,
+   "train_acc": 0.99861,
+   "val_acc": 0.9983,
+   "nonzero": [
+    292,
+    289,
+    11
+   ],
+   "zeros": [
+    412,
+    1791,
+    22
+   ],
+   "head_nonzero": 10,
+   "num_sv": 6133,
+   "num_touched": 15015,
+   "num_frozen": 2225,
+   "stop": 0
+  },
+  {
+   "epoch": 31,
+   "hinge": 0.00520284008788637,
+   "J": 0.06115318074035219,
+   "logistic": 0.2341824684590403,
+   "train_acc": 0.998615,
+   "val_acc": 0.9983,
+   "nonzero": [
+    290,
+    285,
+    11
+   ],
+   "zeros": [
+    414,
+    1795,
+    22
+   ],
+   "head_nonzero": 10,
+   "num_sv": 7009,
+   "num_touched": 15238,
+   "num_frozen": 2231,
+   "stop": 0
+  },
+  {
+   "epoch": 32,
+   "hinge": 0.005064875920712804,
+   "J": 0.060712533696591714,
+   "logistic": 0.23561836708412523,
+   "train_acc": 0.99863,
+   "val_acc": 0.9983,
+   "nonzero": [
+    289,
+    283,
+    11
+   ],
+   "zeros": [
+    415,
+    1797,
+    22
+   ],
+   "head_nonzero": 10,
+   "num_sv": 6338,
+   "num_touched": 15330,
+   "num_frozen": 2234,
+   "stop": 0
+  },
+  {
+   "epoch": 33,
+   "hinge": 0.005207796082038128,
+   "J": 0.0605372333378975,
+   "logistic": 0.23628371705862256,
+   "train_acc": 0.998645,
+   "val_acc": 0.9983,
+   "nonzero": [
+    279,
+    267,
+    10
+   ],
+   "zeros": [
+    425,
+    1813,
+    23
+   ],
+   "head_nonzero": 9,
+   "num_sv": 7587,
+   "num_touched": 15592,
+   "num_frozen": 2261,
+   "stop": 0
+  },
+  {
+   "epoch": 34,
+   "hinge": 0.004899855357807449,
+   "J": 0.05992534287611799,
+   "logistic": 0.23690314859046688,
+   "train_acc": 0.998635,
+   "val_acc": 0.9983,
+   "nonzero": [
+    276,
+    262,
+    10
+   ],
+   "zeros": [
+    428,
+    1818,
+    23
+   ],
+   "head_nonzero": 9,
+   "num_sv": 5411,
+   "num_touched": 15625,
+   "num_frozen": 2269,
+   "stop": 0
+  },
+  {
+   "epoch": 35,
+   "hinge": 0.005251147437142061,
+   "J": 0.05999965207581394,
+   "logistic": 0.2376789024305174,
+   "train_acc": 0.998635,
+   "val_acc": 0.99825,
+   "nonzero": [
+    275,
+    260,
+    10
+   ],
+   "zeros": [
+    429,
+    1820,
+    23
+   ],
+   "head_nonzero": 9,
+   "num_sv": 7961,
+   "num_touched": 15896,
+   "num_frozen": 2272,
+   "stop": 0
+  },
+  {
+   "epoch": 36,
+   "hinge": 0.0050878938381718804,
+   "J": 0.05960049530911914,
+   "logistic": 0.23799113745737974,
+   "train_acc": 0.998635,
+   "val_acc": 0.9983,
+   "nonzero": [
+    269,
+    253,
+    10
+   ],
+   "zeros": [
+    435,
+    1827,
+    23
+   ],
+   "head_nonzero": 9,
+   "num_sv": 7412,
+   "num_touched": 16199,
+   "num_frozen": 2285,
+   "stop": 0
+  },
+  {
+   "epoch": 37,
+   "hinge": 0.0049427661260692795,
+   "J": 0.05894505227414057,
+   "logistic": 0.2383271066409583,
+   "train_acc": 0.99865,
+   "val_acc": 0.9983,
+   "nonzero": [
+    265,
+    234,
+    8
+   ],
+   "zeros": [
+    439,
+    1846,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 6583,
+   "num_touched": 16218,
+   "num_frozen": 2310,
+   "stop": 0
+  },
+  {
+   "epoch": 38,
+   "hinge": 0.004847016226833145,
+   "J": 0.05874018410403041,
+   "logistic": 0.2396199895862968,
+   "train_acc": 0.998645,
+   "val_acc": 0.9983,
+   "nonzero": [
+    261,
+    230,
+    8
+   ],
+   "zeros": [
+    443,
+    1850,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 5946,
+   "num_touched": 16240,
+   "num_frozen": 2318,
+   "stop": 0
+  },
+  {
+   "epoch": 39,
+   "hinge": 0.004795290784829848,
+   "J": 0.058607669477456804,
+   "logistic": 0.23992472939196122,
+   "train_acc": 0.998635,
+   "val_acc": 0.99825,
+   "nonzero": [
+    252,
+    225,
+    8
+   ],
+   "zeros": [
+    452,
+    1855,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 6073,
+   "num_touched": 16350,
+   "num_frozen": 2332,
+   "stop": 0
+  },
+  {
+   "epoch": 40,
+   "hinge": 0.004765864704261437,
+   "J": 0.058461375568519255,
+   "logistic": 0.2403005428111463,
+   "train_acc": 0.998665,
+   "val_acc": 0.9983,
+   "nonzero": [
+    248,
+    222,
+    8
+   ],
+   "zeros": [
+    456,
+    1858,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 6016,
+   "num_touched": 16428,
+   "num_frozen": 2339,
+   "stop": 0
+  },
+  {
+   "epoch": 41,
+   "hinge": 0.0046460408246341124,
+   "J": 0.05830396776555208,
+   "logistic": 0.241196443662058,
+   "train_acc": 0.99867,
+   "val_acc": 0.9983,
+   "nonzero": [
+    246,
+    221,
+    8
+   ],
+   "zeros": [
+    458,
+    1859,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 5456,
+   "num_touched": 16470,
+   "num_frozen": 2342,
+   "stop": 0
+  },
+  {
+   "epoch": 42,
+   "hinge": 0.004686331791908677,
+   "J": 0.05824104446891063,
+   "logistic": 0.2417919661829822,
+   "train_acc": 0.99868,
+   "val_acc": 0.9983,
+   "nonzero": [
+    245,
+    220,
+    8
+   ],
+   "zeros": [
+    459,
+    1860,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 5961,
+   "num_touched": 16493,
+   "num_frozen": 2344,
+   "stop": 1
+  },
+  {
+   "epoch": 43,
+   "hinge": 0.004573966952225636,
+   "J": 0.05807204167451568,
+   "logistic": 0.2412050761150776,
+   "train_acc": 0.99867,
+   "val_acc": 0.9983,
+   "nonzero": [
+    244,
+    220,
+    8
+   ],
+   "zeros": [
+    460,
+    1860,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 5365,
+   "num_touched": 16574,
+   "num_frozen": 2345,
+   "stop": 1
+  },
+  {
+   "epoch": 44,
+   "hinge": 0.004537393953131839,
+   "J": 0.0579473514574043,
+   "logistic": 0.24229409754969594,
+   "train_acc": 0.998675,
+   "val_acc": 0.9983,
+   "nonzero": [
+    242,
+    215,
+    8
+   ],
+   "zeros": [
+    462,
+    1865,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 5239,
+   "num_touched": 16607,
+   "num_frozen": 2352,
+   "stop": 1
+  },
+  {
+   "epoch": 45,
+   "hinge": 0.004600322316128108,
+   "J": 0.05790709531112323,
+   "logistic": 0.24333806782468462,
+   "train_acc": 0.99869,
+   "val_acc": 0.9983,
+   "nonzero": [
+    240,
+    215,
+    8
+   ],
+   "zeros": [
+    464,
+    1865,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 5897,
+   "num_touched": 16620,
+   "num_frozen": 2354,
+   "stop": 1
+  },
+  {
+   "epoch": 46,
+   "hinge": 0.0046041316281070456,
+   "J": 0.0578332453976383,
+   "logistic": 0.2426980290955557,
+   "train_acc": 0.998685,
+   "val_acc": 0.9983,
+   "nonzero": [
+    237,
+    213,
+    8
+   ],
+   "zeros": [
+    467,
+    1867,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 5955,
+   "num_touched": 16640,
+   "num_frozen": 2359,
+   "stop": 1
+  },
+  {
+   "epoch": 47,
+   "hinge": 0.004512464568772345,
+   "J": 0.057634769866623914,
+   "logistic": 0.2431055587963508,
+   "train_acc": 0.998685,
+   "val_acc": 0.9983,
+   "nonzero": [
+    237,
+    212,
+    8
+   ],
+   "zeros": [
+    467,
+    1868,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 5287,
+   "num_touched": 16677,
+   "num_frozen": 2360,
+   "stop": 1
+  },
+  {
+   "epoch": 48,
+   "hinge": 0.004633297316534455,
+   "J": 0.05764921375940556,
+   "logistic": 0.243442307843371,
+   "train_acc": 0.998685,
+   "val_acc": 0.9983,
+   "nonzero": [
+    236,
+    211,
+    8
+   ],
+   "zeros": [
+    468,
+    1869,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 6336,
+   "num_touched": 16699,
+   "num_frozen": 2362,
+   "stop": 1
+  },
+  {
+   "epoch": 49,
+   "hinge": 0.004613687059088082,
+   "J": 0.05751095115820917,
+   "logistic": 0.24370502147317624,
+   "train_acc": 0.998695,
+   "val_acc": 0.99835,
+   "nonzero": [
+    232,
+    208,
+    8
+   ],
+   "zeros": [
+    472,
+    1872,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 6135,
+   "num_touched": 16754,
+   "num_frozen": 2369,
+   "stop": 1
+  },
+  {
+   "epoch": 50,
+   "hinge": 0.004520135680941057,
+   "J": 0.05732248973062368,
+   "logistic": 0.24413272981711664,
+   "train_acc": 0.99868,
+   "val_acc": 0.99835,
+   "nonzero": [
+    231,
+    205,
+    8
+   ],
+   "zeros": [
+    473,
+    1875,
+    25
+   ],
+   "head_nonzero": 7,
+   "num_sv": 5561,
+   "num_touched": 16777,
+   "num_frozen": 2373,
+   "stop": 1
+  }
+ ]
+}
