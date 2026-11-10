@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+# course material and data stay out of the repo
+*.pdf
+*.npz
+*.npy
+*.pt
+*.zip
+data/
+runs/
