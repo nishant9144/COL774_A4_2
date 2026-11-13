@@ -4,7 +4,7 @@
 |---|---|---|
 | `mmnn_a.py` | (a) | Algorithm 1 from first principles (numpy): tanh MLP, hinge loss on a linear SVM head, soft-threshold shrink, freezing and backward cascade, `trace.txt` with the stopping criterion. |
 | `mmnn_b.py` | (b) | Competitive sparse network within the 10-minute budget (numpy only). |
-| `training.py` | (c) | Sparse GenderInception on CelebA (PyTorch, Kaggle T4). Smoke-tested only; **not yet trained on Kaggle**. |
+| `training.py` | (c) | Sparse GenderInception on CelebA (PyTorch, Kaggle T4): K = 55,609 at 98.08 % public accuracy. |
 | `tools/` | | Verification and experiment scripts (not part of the submission). |
 
 Course material (statement PDF, datasets, checker scripts, reference weights)
@@ -15,8 +15,13 @@ is deliberately not in this repository.
 ```bash
 python mmnn_a.py <input_path> <output_path> <param.txt>
 python mmnn_b.py <input_path> <output_path>
-python training.py <input_path> <output_path>      # on Kaggle
+python training.py <input_path> <output_path> ['<json overrides>']
+sh kaggle/push.sh <kaggle user> <run name> ['<json overrides>']   # runs training.py on a Kaggle T4
 ```
+
+The conda environment (`conda env create -f environment.yml`, then
+`conda activate col774_a4p2`) matches the evaluation machine: Python 3.12 and
+numpy 1.26.4.
 
 ## Part (a): verification
 
@@ -102,40 +107,36 @@ and `check_part_b.py` reports no problems.
 
 See `docs/part_b_experiments.md` for the search, including what did not work.
 
-## Part (c): status
+## Part (c): method and results
 
-`training.py` starts from `base_model.pt`, adapts it to the hinge loss on
-`head[-1]` (with the 1-norm shrink on the head), then prunes gradually: 24
-stages of a cubic schedule up to 99.7 % zero weights, each followed by 2
-epochs of fine-tuning. Weights are ranked globally by magnitude, with conv
-weights scaled by their batch-norm gain, and no layer may become sparser than
-a fifth of the average density (without this floor a CPU test emptied both
-hidden head layers, which cuts the network). Masks are re-applied after every
-optimiser step, and exact zeros are frozen at the end of every epoch. After
-every epoch it scores the public test as `check_part_c.py` does (eval mode,
-float32, no TF32) and keeps the sparsest model with public accuracy >= 0.975
-in `sparse_model.pt`, written atomically. `progress.json` records every epoch
-for the report. If a stage drops the accuracy below 0.955, pruning stops and
-the last model is fine-tuned.
+`training.py` is the SVM-head method of the statement applied to all of
+InceptionV3: starting from `base_model.pt`, hinge loss on `head[-1]`, and
+after every SGD step a soft-threshold shrink of every conv and linear weight
+with c = lr * lambda (lambda_hidden = 5e-3, lambda_head = 1e-4). SGD with
+Nesterov momentum 0.9, lr 0.01 with a cosine decay over 10 epochs, batch 128,
+fp16 autocast, horizontal flips. Exact zeros are frozen with masks at the end
+of every epoch and the masks are applied after every step. After every epoch
+it scores the public test as `check_part_c.py` does (eval mode, float32, no
+TF32) and keeps the sparsest model with public accuracy >= 0.975 in
+`sparse_model.pt`; `progress.json` records every epoch.
 
-Because this is not exactly the method of Section B.7 (shrink of every weight,
-freezing), the report must also say what that method gives. The same script
-runs it when given a JSON override as a third argument (the lambda here is a
-first guess, not tuned):
+Result (Kaggle T4, 0.40 h): K = 55,609 of 24,373,088 weights, public accuracy
+98.08 %, both confirmed on CPU with `check_part_c.py`. The submitted file is
+`kaggle/output/col774-a4c-shrink2/sparse_model.pt`.
 
-```
-!python training.py <dataset> /kaggle/working/shrink '{"lam_hidden": 5e-4, "hinge_epochs": 10, "stages": 0, "finetune_epochs": 0}'
-```
+The same script also does gradual magnitude pruning (`"stages" > 0`), which we
+tried first; it is worse (K = 462,761 at 97.58 %). The runs in the report:
 
-Verified: CPU smoke runs of both modes with the dataset's real `model.py`
-(24,373,088 weights) and a few hundred random images. All stages run, the
-saved state dict loads with `strict=True`, K follows the schedule (pruning)
-or falls epoch by epoch (shrink). Not verified: accuracy, sparsity reached
-and run time on real data. Those need a Kaggle T4 run:
+| run | overrides |
+|---|---|
+| 1. pruning, 2 epochs per stage | `{"lam_hidden": 0, "hinge_epochs": 1, "stages": 24, "epochs_per_stage": 2, "finetune_epochs": 2}` |
+| 2. shrink, lambda 5e-4 | `{"lam_hidden": 5e-4}` |
+| 3. shrink, lambda 5e-3 (final) | none |
+| 4. pruning, 5 epochs per stage | `{"lam_hidden": 0, "hinge_epochs": 1, "stages": 24, "epochs_per_stage": 5, "finetune_epochs": 4}` |
 
-```
-!python training.py /kaggle/input/celeba-dataset-for-max-margin-neural-networks /kaggle/working
-```
+`kaggle/push.sh` uploads `training.py` as a private dataset and pushes a
+script kernel that runs it on a T4; download the results with
+`kaggle kernels output <user>/<run name> -p kaggle/output/<run name>`.
 
 ## Report
 
@@ -153,7 +154,7 @@ python -I report/build_report.py    # prints the HTML to PDF with headless Chrom
 `report_a_runs.py` runs the 21 part (a) experiments in parallel (about 7
 minutes). Part (b) uses the logs in `report/results/b/logs`.
 
-Still to do: the part (c) results. After the Kaggle run, copy `progress.json`
-to `report/results/c/`, run `tools/report_c_blocks.py <dataset dir>
-sparse_model.pt report/results/c/blocks.json`, and rebuild. The entry number
-on the title page is a placeholder.
+Part (c) uses the `progress.json` of every Kaggle run, copied to
+`report/results/c/` under the names listed in `C_RUNS` of `build_report.py`,
+and `blocks.json` from `tools/report_c_blocks.py <dataset dir> sparse_model.pt
+report/results/c/blocks.json`.

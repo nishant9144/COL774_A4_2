@@ -45,7 +45,7 @@ math { font-family: "Noto Sans Math", math; }
 <body>
 
 <h1>COL774 Assignment 4.2: Maximum-Margin Sparse Neural Networks</h1>
-<div class="byline">Manvendra Rajpurohit &middot; entry number <span class="todo">[fill in]</span> &middot; report</div>
+<div class="byline">Nishant Kumar (2023CS01522) &middot; Manvendra (2023CS10936) &middot; report</div>
 
 <div class="summary">
 <p><b>(a)</b> <code>mmnn_a.py</code> implements Algorithm 1 from first principles. Its weights match every released
@@ -55,8 +55,10 @@ fires at epoch 42; with the logistic loss the same network is still at chance af
 <p><b>(b)</b> <code>mmnn_b.py</code> scores <b><i>M</i> = 32, <i>K</i> = 107, <i>S</i> = 139</b> on the released
 public test set (the part (a) example: 477) and <i>S</i> = 140&ndash;147 on held-out test sets of three freshly
 generated datasets, in 480&nbsp;s. The learned network is a readable parity circuit (Section 2.4).</p>
-<p><b>(c)</b> <code>training.py</code> is finished and tested on CPU with the real <code>model.py</code>; the Kaggle T4
-run, and therefore the part (c) results, are <span class="todo">pending</span>.</p>
+<p><b>(c)</b> <code>sparse_model.pt</code> keeps <b><i>K</i> = 55,609</b> of the 24.4 million weights of InceptionV3
+(0.23&nbsp;%) at <b><i>A</i> = 98.08&nbsp;%</b> on the public test set, trained in 0.40&nbsp;h on a Kaggle T4 with the
+SVM-head method (hinge loss and a 1-norm shrink of every weight). It is eight times smaller than the best model of
+gradual magnitude pruning, which we tried first, and more accurate.</p>
 </div>
 
 <p>All code, experiment scripts and raw logs are in the project repository: <code>tools/report_a.py</code> and
@@ -384,52 +386,92 @@ restarts that fit in the budget, there is a 3&ndash;18&nbsp;% chance that none d
 <!-- ====================================================================== -->
 <h2>3&nbsp;&nbsp;Part (c): sparse InceptionV3 on CelebA</h2>
 
-<p class="todo">This section describes the method of <code>training.py</code>. Its results will be added after the Kaggle
-T4 run.</p>
+<p>The submitted <code>sparse_model.pt</code> has <b><i>A</i> = 98.08&nbsp;%</b> on the public test set (381 of 19,867
+images wrong) with <b><i>K</i> = 55,609</b> non-zero weights, 0.23&nbsp;% of the 24,373,088 of
+<code>base_model.pt</code> (98.70&nbsp;%). <code>check_part_c.py</code> gives the same <i>A</i> and <i>K</i> on CPU as
+our evaluation on the T4. It was trained with the SVM-head method of the Background section (hinge loss, 1-norm
+shrink of every weight, freezing) in 10 epochs, 0.40&nbsp;h on a Kaggle T4.</p>
 
-<h3>3.1&nbsp;&nbsp;Method</h3>
-<p>We start from <code>base_model.pt</code> (98.69&nbsp;% on the public test set, <i>K</i> = 24,373,088) and keep the
-architecture of <code>model.py</code> unchanged. The SVM-head method of the Background section is applied to the output
-unit: the loss is the hinge loss on <i>f</i> = <code>head[-1]</code>, and after every optimiser step the head weights are
-shrunk with (13) (&lambda;<sub>head</sub> = 10<sup>&minus;4</sup>), the 1-norm margin constraint. For the 24.4 million
-other weights we use gradual magnitude pruning instead of the shrink, so the size can be driven to a target directly:</p>
+<h3>3.1&nbsp;&nbsp;Final method</h3>
 <ul>
-<li>The fraction of zero weights follows a cubic schedule over 24 stages,
-<i>s<sub>t</sub></i> = <i>s<sub>f</sub></i>(1 &minus; (1 &minus; <i>t</i>/24)<sup>3</sup>) with
-<i>s<sub>f</sub></i> = 99.7&nbsp;%, which prunes fast while there is redundancy and slowly near the end.</li>
-<li>At each stage the smallest weights over all conv and linear layers (except the head) are set to zero and frozen with
-a mask. A convolution is followed by batch normalisation, which rescales each output channel by
-&gamma;/&radic;(var + &epsilon;); we rank conv weights by |<i>w</i>| times that factor, their size after the
-normalisation, so the ranking is comparable across layers. No layer may become sparser than a fifth of the average
-density: in a CPU test with random weights the global ranking emptied both hidden layers of the head (whose weights are
-small), which cuts every path to the output; the floor prevents this "layer collapse".</li>
-<li>The masks are applied after every optimiser step (SGD with Nesterov momentum 0.9, learning rate 0.01 with a cosine
-decay within each stage, batch 128, mixed precision, random horizontal flips), so momentum cannot revive a pruned
-weight, and weights that are exactly zero at the end of an epoch are frozen (Section B.6).</li>
-<li>Each stage is followed by 2 epochs of fine-tuning, the last stage by 2 more at a third of the learning rate.</li>
-<li>After every epoch the model is evaluated on the public test set as <code>check_part_c.py</code> does (evaluation
-mode, float32, TF32 off). The sparsest model with public accuracy &ge; 97.5&nbsp;% is saved. The margin over the
-97&nbsp;% gate covers the noise of the private set: with about 20,000 images, the standard error of an accuracy near
-97.5&nbsp;% is about 0.11 percentage points. If a stage brings the accuracy below 95.5&nbsp;%, pruning stops.</li>
-<li>A wall-clock guard stops the script after 11 hours, inside the 12-hour Kaggle session.</li>
+<li><b>Start and loss.</b> We start from <code>base_model.pt</code> and keep <code>model.py</code> unchanged. The loss is
+the hinge loss on <i>f</i> = <code>head[-1]</code> with labels in {&minus;1, +1}, so only the support vectors of a
+mini-batch produce a gradient.</li>
+<li><b>Optimiser.</b> SGD with Nesterov momentum 0.9, batch 128, learning rate 0.01 with a cosine decay to 0 over the 10
+epochs, mixed precision (float16 forward and backward, float32 weights), random horizontal flips. All 162,770 training
+images are used in every epoch.</li>
+<li><b>Shrink.</b> After every optimiser step every convolution and linear weight is soft-thresholded with (13),
+<i>c</i> = &eta;&lambda;, where &eta; is the learning rate of that step: &lambda;<sub>hidden</sub> =
+5&middot;10<sup>&minus;3</sup> for the 24.4 million feature and hidden weights and &lambda;<sub>head</sub> =
+10<sup>&minus;4</sup> for the 512 weights of the SVM head (the 1-norm margin constraint). Biases and batch-norm
+parameters are not shrunk. Because &eta; follows the cosine schedule, the shrink is strong at the start and vanishes at
+the end, which leaves the last epochs for the surviving weights to recover the accuracy.</li>
+<li><b>Freezing.</b> At the end of every epoch every weight that is exactly 0 is frozen with a binary mask (Section B.6),
+and the masks are applied after every optimiser step, so momentum cannot move a frozen weight (Section B.7).</li>
+<li><b>Selection.</b> After every epoch the model is evaluated on the public test set as <code>check_part_c.py</code>
+does (evaluation mode, float32, TF32 off), and the sparsest model with public accuracy &ge; 97.5&nbsp;% is saved. Here
+that is the last epoch, which is also the most accurate one after the dip.</li>
+<li><b>Cascade.</b> Not implemented, because it would hardly help this model. We checked which conv output channels and
+hidden units still have a path of non-zero weights to the output: the weights of channels without one are only 221
+(0.4&nbsp;% of <i>K</i>). A weight that cannot change the output receives no gradient, so the shrink takes it to zero
+anyway. The pruned model of run 1 instead has 13,338 such weights (2.9&nbsp;%), mostly in <code>Mixed_7c</code> and the
+head: magnitude pruning leaves orphaned filters behind.</li>
 </ul>
-<p>Section B.7 also describes a cascade for convolutions (removing channels that are only read by frozen weights).
-<code>training.py</code> does not implement it; channels whose filters are entirely zero are counted in the results.</p>
+<p>To reproduce: <code>python training.py &lt;dataset&gt; /kaggle/working</code> (the defaults of
+<code>training.py</code> are this configuration).</p>
 
-<h3>3.2&nbsp;&nbsp;Comparison with the plain SVM-head method</h3>
-<p>Because our sparsification is not the shrink of Section B.7, the plain method is run for comparison with the same
-script (shrink of every weight with &lambda;<sub>hidden</sub>, freezing, no magnitude pruning):
-<code>python training.py &lt;dataset&gt; &lt;out&gt; '{"lam_hidden": 5e-4, "hinge_epochs": 10, "stages": 0,
-"finetune_epochs": 0}'</code>. <span class="todo">Result pending.</span></p>
-
-<h3>3.3&nbsp;&nbsp;Results</h3>
-<p class="tcap"><b>Table 10.</b> Public accuracy and <i>K</i> at the end of every stage of the Kaggle run.</p>
-{{T_C_PROGRESS}}
+<h3>3.2&nbsp;&nbsp;How we got there</h3>
+<p>All runs are full Kaggle T4 runs of <code>training.py</code>, evaluated on the public test set after every epoch
+(Figure 7, Table 10). They were done in this order:</p>
+<ol>
+<li><b>Gradual magnitude pruning</b> (our first choice, because it sets the size directly). Hinge loss with the head
+shrink, then 24 pruning stages on a cubic schedule up to 99.7&nbsp;% zeros, 2 epochs of fine-tuning per stage. At each
+stage the globally smallest weights are zeroed and frozen, with conv weights ranked by |<i>w</i>| times the gain
+&gamma;/&radic;(var + &epsilon;) of the following batch norm, and no layer below a fifth of the average density (in a CPU
+test with random weights the global ranking emptied both hidden head layers). Kept model: <i>K</i> = 462,761 at
+97.58&nbsp;% after stage 18 of 24 (1.69&nbsp;h for the whole run). Past that point each stage cost 0.4&ndash;0.6 points of accuracy (97.18&nbsp;%
+at 299,358, 96.55&nbsp;% at 123,387), and at stage 22 (89,267) the network collapsed to predicting one class (57.4&nbsp;%)
+and two epochs of fine-tuning only brought it back to 94.1&nbsp;%.</li>
+<li><b>The SVM-head method of Section B.7</b>, &lambda;<sub>hidden</sub> = 5&middot;10<sup>&minus;4</sup>, 10 epochs, no
+pruning (required for comparison). <i>K</i> fell from 24.4 to 6.07 million with no loss of accuracy (98.89&nbsp;%, above
+the dense model), and then stopped falling as the learning rate, and with it the shrink, decayed. The shrink was too
+weak.</li>
+<li><b>The same with &lambda;<sub>hidden</sub> = 5&middot;10<sup>&minus;3</sup></b> (the final model). The first epoch
+removes 93&nbsp;% of the weights (<i>K</i> = 1.77 million) and the accuracy drops to 92.05&nbsp;%; <i>K</i> keeps falling
+(365,165 after epoch 2, 92,740 after epoch 5) while the accuracy recovers, and as the shrink fades the accuracy climbs to
+97.48&nbsp;% (epoch 8) and 98.08&nbsp;% (epoch 10) at <i>K</i> = 55,609, eight times smaller and more accurate than the
+best pruned model.</li>
+<li><b>Magnitude pruning with 5 epochs per stage</b> (4 epochs of final fine-tuning), started together with run 2 to test
+whether slower pruning keeps the accuracy in the late stages. {{C_PRUNE5}} Slower pruning got 2.4 times further than run
+1 but collapsed in the same way, at stage 23 (76,634 weights); its kept model is still 3.4 times larger than the
+final one and took ten times longer to train.</li>
+</ol>
+<p class="tcap"><b>Table 10.</b> The Kaggle runs: the model each run keeps (the sparsest with public accuracy &ge;
+97.5&nbsp;%) and the run time.</p>
+{{T_C_RUNS}}
 {{FIG_C}}
+<p>Why the shrink wins: it removes the weights that the support vectors do not push back on, a criterion that comes from
+the loss, and it removes them gradually while the rest of the network adapts. Magnitude pruning ranks weights by their
+size alone, which says little about their effect once the network is 98&nbsp;% sparse, and removes a fixed share at once
+at every stage. The shrink run also needed only 0.40&nbsp;h, against 1.69&nbsp;h for run 1.</p>
+<p>Runs 1, 2 and 4: <code>python training.py &lt;dataset&gt; /kaggle/working '&lt;overrides&gt;'</code> with
+<code>{"lam_hidden": 0, "hinge_epochs": 1, "stages": 24, "epochs_per_stage": 2, "finetune_epochs": 2}</code>,
+<code>{"lam_hidden": 5e-4}</code> and <code>{"lam_hidden": 0, "hinge_epochs": 1, "stages": 24, "epochs_per_stage": 5,
+"finetune_epochs": 4}</code>.</p>
+
+<h3>3.3&nbsp;&nbsp;The final model</h3>
+<p class="tcap"><b>Table 11.</b> The final run after every epoch (public test set).</p>
+{{T_C_PROGRESS}}
 {{T_C_BLOCKS}}
-<p class="todo">To be added after the run: <i>A</i> and <i>K</i> of the final model on the public test set
-(<code>check_part_c.py</code>), the non-zero weights of every block as printed by <code>check_part_c.py</code>, the
-number of channels removed in every block, and the training time on Kaggle.</p>
+<p>The surviving weights sit at the bottom of the network: the stem (<code>Conv2d_1a</code> to <code>Conv2d_4a</code>)
+keeps 31,723 weights and the three <code>Mixed_5</code> blocks 19,078, while the eight blocks from <code>Mixed_6a</code>
+to <code>Mixed_7c</code>, which hold 85&nbsp;% of the dense weights, keep only 3,924 together, and <code>Mixed_7a</code> to
+<code>Mixed_7c</code> only 384. 16,130 of the 17,216 conv output channels (94&nbsp;%) have an all-zero filter. The head
+keeps 223 + 315 + 346 weights. So the model is in effect a small network on low-level features, followed by a thin path
+through the deep blocks. On the private set the margin over the 97&nbsp;% gate is 1.08 points; with about 20,000 images
+the standard error of the accuracy is about 0.1 point.</p>
+<p>Training time on the Kaggle T4: 0.40&nbsp;h for the final model (2.3 minutes per epoch with the evaluation). The runs of
+Table 10 together used {{C_HOURS}}&nbsp;GPU hours.</p>
 
 </body>
 </html>

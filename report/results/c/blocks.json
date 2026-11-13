@@ -1,0 +1,116 @@
+{
+ "features.Conv2d_1a_3x3": {
+  "nonzero": 420,
+  "weights": 864,
+  "channels": 32,
+  "zero_channels": 14
+ },
+ "features.Conv2d_2a_3x3": {
+  "nonzero": 2474,
+  "weights": 9216,
+  "channels": 32,
+  "zero_channels": 4
+ },
+ "features.Conv2d_2b_3x3": {
+  "nonzero": 8908,
+  "weights": 18432,
+  "channels": 64,
+  "zero_channels": 0
+ },
+ "features.Conv2d_3b_1x1": {
+  "nonzero": 2224,
+  "weights": 5120,
+  "channels": 80,
+  "zero_channels": 1
+ },
+ "features.Conv2d_4a_3x3": {
+  "nonzero": 17697,
+  "weights": 138240,
+  "channels": 192,
+  "zero_channels": 107
+ },
+ "features.Mixed_5b": {
+  "nonzero": 8683,
+  "weights": 254976,
+  "channels": 464,
+  "zero_channels": 315
+ },
+ "features.Mixed_5c": {
+  "nonzero": 5473,
+  "weights": 276480,
+  "channels": 496,
+  "zero_channels": 369
+ },
+ "features.Mixed_5d": {
+  "nonzero": 4922,
+  "weights": 284160,
+  "channels": 496,
+  "zero_channels": 358
+ },
+ "features.Mixed_6a": {
+  "nonzero": 1255,
+  "weights": 1152000,
+  "channels": 640,
+  "zero_channels": 611
+ },
+ "features.Mixed_6b": {
+  "nonzero": 1082,
+  "weights": 1294336,
+  "channels": 1536,
+  "zero_channels": 1432
+ },
+ "features.Mixed_6c": {
+  "nonzero": 737,
+  "weights": 1687552,
+  "channels": 1728,
+  "zero_channels": 1631
+ },
+ "features.Mixed_6d": {
+  "nonzero": 263,
+  "weights": 1687552,
+  "channels": 1728,
+  "zero_channels": 1651
+ },
+ "features.Mixed_6e": {
+  "nonzero": 203,
+  "weights": 2138112,
+  "channels": 1920,
+  "zero_channels": 1881
+ },
+ "features.Mixed_7a": {
+  "nonzero": 67,
+  "weights": 1695744,
+  "channels": 1280,
+  "zero_channels": 1270
+ },
+ "features.Mixed_7b": {
+  "nonzero": 236,
+  "weights": 5038080,
+  "channels": 3264,
+  "zero_channels": 3243
+ },
+ "features.Mixed_7c": {
+  "nonzero": 81,
+  "weights": 6070272,
+  "channels": 3264,
+  "zero_channels": 3243
+ },
+ "head.0": {
+  "nonzero": 223,
+  "weights": 2097152,
+  "channels": 0,
+  "zero_channels": 0
+ },
+ "head.3": {
+  "nonzero": 315,
+  "weights": 524288,
+  "channels": 0,
+  "zero_channels": 0
+ },
+ "head.5": {
+  "nonzero": 346,
+  "weights": 512,
+  "channels": 0,
+  "zero_channels": 0
+ }
+}

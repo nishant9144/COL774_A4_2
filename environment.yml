@@ -1,0 +1,18 @@
+name: col774_a4p2
+channels:
+  - conda-forge
+dependencies:
+  # parts (a) and (b): match the evaluation machine
+  - python=3.12
+  - numpy=1.26.4
+  - pandas
+  # report figures and tooling
+  - matplotlib
+  - pdfplumber
+  # part (c) local smoke tests (CPU)
+  - pytorch
+  - torchvision
+  - pip
+  - pip:
+      - kaggle   # to run part (c) on a Kaggle T4 (kaggle/push.sh)
+      - six

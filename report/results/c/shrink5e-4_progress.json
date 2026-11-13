@@ -1,0 +1,104 @@
+{
+ "cfg": {
+  "batch_size": 128,
+  "lr": 0.01,
+  "momentum": 0.9,
+  "lam_head": 0.0001,
+  "lam_hidden": 0.0005,
+  "hinge_epochs": 10,
+  "stages": 0,
+  "epochs_per_stage": 5,
+  "final_sparsity": 0.997,
+  "layer_floor": 0.2,
+  "finetune_epochs": 0,
+  "target_acc": 0.975,
+  "train_fraction": 1.0,
+  "budget_hours": 11.0,
+  "seed": 0
+ },
+ "total_weights": 24373088,
+ "best": {
+  "K": 6068702,
+  "acc": 0.9889263602959681,
+  "stage": "hinge.10"
+ },
+ "history": [
+  {
+   "stage": "dense",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9869633059847989,
+   "K": 24373088,
+   "hours": 0.021577583882543775
+  },
+  {
+   "stage": "hinge.1",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9854532642069764,
+   "K": 19362494,
+   "hours": 0.06251546316676669
+  },
+  {
+   "stage": "hinge.2",
+   "target_sparsity": 0.0,
+   "public_acc": 0.983590879347662,
+   "K": 15196315,
+   "hours": 0.10286660419570075
+  },
+  {
+   "stage": "hinge.3",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9863592892736699,
+   "K": 12065129,
+   "hours": 0.14324641638331942
+  },
+  {
+   "stage": "hinge.4",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9861579503699602,
+   "K": 9726600,
+   "hours": 0.18356494049231212
+  },
+  {
+   "stage": "hinge.5",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9877686615996376,
+   "K": 8261978,
+   "hours": 0.22388697114255693
+  },
+  {
+   "stage": "hinge.6",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9881713394070569,
+   "K": 7450332,
+   "hours": 0.26419236176543764
+  },
+  {
+   "stage": "hinge.7",
+   "target_sparsity": 0.0,
+   "public_acc": 0.987214979614436,
+   "K": 6886249,
+   "hours": 0.30442399740219117
+  },
+  {
+   "stage": "hinge.8",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9882216741329843,
+   "K": 6397508,
+   "hours": 0.34457826985253226
+  },
+  {
+   "stage": "hinge.9",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9888760255700407,
+   "K": 6116630,
+   "hours": 0.3845767979489432
+  },
+  {
+   "stage": "hinge.10",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9889263602959681,
+   "K": 6068702,
+   "hours": 0.42450554271539054
+  }
+ ]
+}

@@ -123,17 +123,46 @@ def t_b_binarisers():
 # ----------------------------------------------------------------------------
 # part (c)
 
+# the Kaggle runs of part (c): progress.json of each run, copied to results/c/
+C_RUNS = [("prune2_progress.json", "1. magnitude pruning, 2 epochs per stage"),
+          ("shrink5e-4_progress.json", "2. shrink, &lambda;<sub>hidden</sub> = 5&middot;10<sup>&minus;4</sup>"),
+          ("shrink5e-3_progress.json", "3. shrink, &lambda;<sub>hidden</sub> = 5&middot;10<sup>&minus;3</sup> (final)"),
+          ("prune5_progress.json", "4. magnitude pruning, 5 epochs per stage")]
+C_FINAL = "shrink5e-3_progress.json"
+
+
+def c_runs():
+    return [(name, label, load(f"c/{name}")) for name, label in C_RUNS
+            if os.path.exists(os.path.join(RES, "c", name))]
+
+
+def t_c_runs():
+    rows = []
+    for _, label, d in c_runs():
+        hist, best = d["history"], d["best"]
+        rows.append([label, len(hist) - 1, f"{best['K']:,}", pct(best["acc"]), best["stage"],
+                     f"{hist[-1]['hours']:.2f}"])
+    return table(["run", "epochs", "<i>K</i> of the saved model", "its public acc. %", "saved at",
+                  "hours on the T4"], rows, "num left")
+
+
 def t_c_progress():
-    path = os.path.join(RES, "c", "progress.json")
-    if not os.path.exists(path):
-        return ('<p class="todo">Pending: the Kaggle T4 run of <code>training.py</code>. Copy its '
-                '<code>progress.json</code> to <code>report/results/c/</code> and rebuild.</p>')
-    last = {}  # the last evaluated epoch of every stage ("stage3.1", "stage3.2" -> "stage3")
-    for h in load("c/progress.json")["history"]:
-        last[h["stage"].split(".")[0]] = h
-    rows = [[h["stage"], f"{100 * h['target_sparsity']:.1f}", f"{h['K']:,}", pct(h["public_acc"]),
-             f"{h['hours']:.2f}"] for h in last.values()]
-    return table(["checkpoint", "target zeros %", "<i>K</i>", "public acc. %", "hours"], rows, "num")
+    rows = [[h["stage"].replace("hinge.", "epoch "), f"{h['K']:,}", pct(h["K"] / 24373088, 2),
+             pct(h["public_acc"]), f"{h['hours']:.2f}"] for h in load(f"c/{C_FINAL}")["history"]]
+    return table(["checkpoint", "<i>K</i>", "non-zero %", "public acc. %", "hours"], rows, "num")
+
+
+def c_prune5():
+    if not os.path.exists(os.path.join(RES, "c", "prune5_progress.json")):
+        return '<span class="todo">Result pending.</span>'
+    d = load("c/prune5_progress.json")
+    best, last = d["best"], d["history"][-1]
+    stage = best["stage"].split(".")[0]
+    where = ("the final fine-tuning" if stage == "finetune"
+             else f"stage {stage[len('stage'):]} of {d['cfg']['stages']}")
+    return (f"Kept model: <i>K</i> = {best['K']:,} at {pct(best['acc'])}&nbsp;% after {where} "
+            f"({last['hours']:.2f}&nbsp;h for the whole run). At the end of the run (<i>K</i> = {last['K']:,}) "
+            f"the accuracy was {pct(last['public_acc'])}&nbsp;%.")
 
 
 def t_c_blocks():
@@ -143,22 +172,24 @@ def t_c_blocks():
     rows = [[name, f"{b['nonzero']:,}", f"{b['weights']:,}", f"{100 * b['nonzero'] / b['weights']:.2f}",
              f"{b['zero_channels']} / {b['channels']}" if b["channels"] else "&ndash;"]
             for name, b in load("c/blocks.json").items()]
-    return ('<p class="tcap"><b>Table 11.</b> The final model per block (blocks as in <code>check_part_c.py</code>): '
+    return ('<p class="tcap"><b>Table 12.</b> The final model per block (blocks as in <code>check_part_c.py</code>): '
             'non-zero weights, and conv output channels whose filters are entirely zero.</p>'
             + table(["block", "non-zero", "weights", "non-zero %", "zero channels / channels"], rows, "num left"))
 
 
 def fig_c():
-    if not os.path.exists(os.path.join(HERE, "figures", "c_search.svg")):
-        return '<p class="todo">Figure pending (made from <code>progress.json</code>).</p>'
-    return ('<figure><img src="figures/c_search.svg"><figcaption><b>Figure 7.</b> Public-test accuracy '
-            'against the number of non-zero weights, one point per evaluated epoch.</figcaption></figure>')
+    return ('<figure><img src="figures/c_search.svg"><figcaption><b>Figure 7.</b> The search: public-test '
+            'accuracy against the number of non-zero weights, one point per evaluated epoch of every Kaggle '
+            'run, from the dense model (left) towards fewer weights. The pruning runs move right stage by stage; '
+            'the shrink runs move right fastest in the first epochs, when the learning rate and with it the shrink '
+            'are largest. The collapses of runs 1 and 4 (stages 22 and 23) are below the axis.</figcaption></figure>')
 
 
 FILL = {"T_A_EPOCHS": t_a_epochs, "T_A_LOGISTIC": t_a_logistic, "T_A_SWEEPS": t_a_sweeps,
         "T_A_STOP": t_a_stop, "T_B_HELDOUT": t_b_heldout, "T_B_NETWORK": t_b_network,
-        "T_B_BINARISERS": t_b_binarisers, "T_C_PROGRESS": t_c_progress, "T_C_BLOCKS": t_c_blocks,
-        "FIG_C": fig_c}
+        "T_B_BINARISERS": t_b_binarisers, "T_C_RUNS": t_c_runs, "T_C_PROGRESS": t_c_progress,
+        "T_C_BLOCKS": t_c_blocks, "FIG_C": fig_c, "C_PRUNE5": c_prune5,
+        "C_HOURS": lambda: f"{sum(d['history'][-1]['hours'] for _, _, d in c_runs()):.1f}"}
 
 
 def main(chrome="google-chrome"):

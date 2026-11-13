@@ -275,16 +275,24 @@ def fig_b_network():
 # ----------------------------------------------------------------------------
 # part (c)
 
+C_RUNS = [("prune2_progress.json", "1. magnitude pruning, 2 epochs per stage", MUTED),
+          ("shrink5e-4_progress.json", r"2. shrink, $\lambda_{hidden} = 5\cdot10^{-4}$", ORANGE),
+          ("shrink5e-3_progress.json", r"3. shrink, $\lambda_{hidden} = 5\cdot10^{-3}$ (final)", BLUE),
+          ("prune5_progress.json", "4. magnitude pruning, 5 epochs per stage", AQUA)]
+
+
 def fig_c_search():
-    path = os.path.join(RES, "c", "progress.json")
-    if not os.path.exists(path):
-        return
-    hist = load("c/progress.json")["history"]
-    fig, ax = plt.subplots(figsize=(7.0, 2.8), constrained_layout=True)
-    ax.plot([h["K"] for h in hist], [100 * h["public_acc"] for h in hist], color=BLUE, marker="o", ms=3)
-    ax.axhline(97.0, color=INK2, lw=0.9, ls="--", zorder=0, label="gate, 97 %")
-    ax.axhline(97.5, color=INK2, lw=0.9, ls=":", zorder=0, label="kept only above 97.5 %")
-    ax.legend(loc="lower left")
+    fig, ax = plt.subplots(figsize=(7.0, 3.5), constrained_layout=True)
+    for name, label, color in C_RUNS:
+        if not os.path.exists(os.path.join(RES, "c", name)):
+            continue
+        hist = load(f"c/{name}")["history"]
+        ax.plot([h["K"] for h in hist], [100 * h["public_acc"] for h in hist], color=color, marker="o",
+                ms=2.5, lw=1.1, label=label)
+    ax.set_ylim(91.5, 99.3)  # the collapses of runs 1 and 4 are below the axis
+    ax.axhline(97.0, color=INK2, lw=0.9, ls="--", zorder=1.8, label="gate, 97 %")
+    ax.axhline(97.5, color=INK2, lw=0.9, ls=":", zorder=1.8, label="kept only above 97.5 %")
+    fig.legend(loc="outside lower center", ncol=3)
     ax.set_xscale("log")
     ax.invert_xaxis()
     ax.set_xlabel("non-zero weights $K$ (decreasing to the right)")
@@ -294,6 +302,8 @@ def fig_c_search():
 
 if __name__ == "__main__":
     os.makedirs(FIG, exist_ok=True)
-    for fn in (fig_a_training, fig_a_logistic, fig_a_sweeps, fig_b_search, fig_b_trajectory,
-               fig_b_network, fig_c_search):
+    fns = [fig_a_training, fig_a_logistic, fig_a_sweeps, fig_b_search, fig_b_trajectory, fig_b_network]
+    if os.path.exists(os.path.join(RES, "c")):
+        fns.append(fig_c_search)
+    for fn in fns:
         fn()
