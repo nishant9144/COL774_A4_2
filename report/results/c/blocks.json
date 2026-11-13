@@ -1,114 +1,114 @@
 {
  "features.Conv2d_1a_3x3": {
-  "nonzero": 420,
+  "nonzero": 78,
   "weights": 864,
   "channels": 32,
-  "zero_channels": 14
+  "zero_channels": 24
  },
  "features.Conv2d_2a_3x3": {
-  "nonzero": 2474,
+  "nonzero": 42,
   "weights": 9216,
   "channels": 32,
-  "zero_channels": 4
+  "zero_channels": 22
  },
  "features.Conv2d_2b_3x3": {
-  "nonzero": 8908,
+  "nonzero": 137,
   "weights": 18432,
   "channels": 64,
-  "zero_channels": 0
+  "zero_channels": 30
  },
  "features.Conv2d_3b_1x1": {
-  "nonzero": 2224,
+  "nonzero": 72,
   "weights": 5120,
   "channels": 80,
-  "zero_channels": 1
+  "zero_channels": 49
  },
  "features.Conv2d_4a_3x3": {
-  "nonzero": 17697,
+  "nonzero": 227,
   "weights": 138240,
   "channels": 192,
-  "zero_channels": 107
+  "zero_channels": 144
  },
  "features.Mixed_5b": {
-  "nonzero": 8683,
+  "nonzero": 266,
   "weights": 254976,
   "channels": 464,
-  "zero_channels": 315
+  "zero_channels": 373
  },
  "features.Mixed_5c": {
-  "nonzero": 5473,
+  "nonzero": 190,
   "weights": 276480,
   "channels": 496,
-  "zero_channels": 369
+  "zero_channels": 432
  },
  "features.Mixed_5d": {
-  "nonzero": 4922,
+  "nonzero": 245,
   "weights": 284160,
   "channels": 496,
-  "zero_channels": 358
+  "zero_channels": 419
  },
  "features.Mixed_6a": {
-  "nonzero": 1255,
+  "nonzero": 23,
   "weights": 1152000,
   "channels": 640,
-  "zero_channels": 611
+  "zero_channels": 632
  },
  "features.Mixed_6b": {
-  "nonzero": 1082,
+  "nonzero": 67,
   "weights": 1294336,
   "channels": 1536,
-  "zero_channels": 1432
+  "zero_channels": 1512
  },
  "features.Mixed_6c": {
-  "nonzero": 737,
+  "nonzero": 86,
   "weights": 1687552,
   "channels": 1728,
-  "zero_channels": 1631
+  "zero_channels": 1689
  },
  "features.Mixed_6d": {
-  "nonzero": 263,
+  "nonzero": 52,
   "weights": 1687552,
   "channels": 1728,
-  "zero_channels": 1651
+  "zero_channels": 1709
  },
  "features.Mixed_6e": {
-  "nonzero": 203,
+  "nonzero": 15,
   "weights": 2138112,
   "channels": 1920,
-  "zero_channels": 1881
+  "zero_channels": 1914
  },
  "features.Mixed_7a": {
-  "nonzero": 67,
+  "nonzero": 13,
   "weights": 1695744,
   "channels": 1280,
-  "zero_channels": 1270
+  "zero_channels": 1273
  },
  "features.Mixed_7b": {
-  "nonzero": 236,
+  "nonzero": 33,
   "weights": 5038080,
   "channels": 3264,
-  "zero_channels": 3243
+  "zero_channels": 3252
  },
  "features.Mixed_7c": {
-  "nonzero": 81,
+  "nonzero": 3,
   "weights": 6070272,
   "channels": 3264,
-  "zero_channels": 3243
+  "zero_channels": 3263
  },
  "head.0": {
-  "nonzero": 223,
+  "nonzero": 7,
   "weights": 2097152,
   "channels": 0,
   "zero_channels": 0
  },
  "head.3": {
-  "nonzero": 315,
+  "nonzero": 7,
   "weights": 524288,
   "channels": 0,
   "zero_channels": 0
  },
  "head.5": {
-  "nonzero": 346,
+  "nonzero": 1,
   "weights": 512,
   "channels": 0,
   "zero_channels": 0

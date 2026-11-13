@@ -1,0 +1,12 @@
+\begin{tabular}{lrrrlr}
+\toprule
+run & epochs & $K$ kept & public acc.\ \% & saved at & T4 hours \\
+\midrule
+1. magnitude pruning, 2 ep/stage & 47 & 462,761 & 97.58 & stage 18.1 & 1.69 \\
+2. plain shrink, $\lambda_{\mathrm{hidden}} = 5\cdot10^{-4}$ & 10 & 6,068,702 & 98.89 & epoch 10 & 0.42 \\
+3. plain shrink, $\lambda_{\mathrm{hidden}} = 5\cdot10^{-3}$ & 10 & 55,609 & 98.08 & epoch 10 & 0.40 \\
+4. magnitude pruning, 5 ep/stage & 120 & 189,767 & 97.54 & stage 20.5 & 4.24 \\
+\textbf{5. res/BN shrink + snap/KD (final)} & \textbf{31} & \textbf{1,564} & \textbf{97.77} & \textbf{snap 7 (BN)} & \textbf{1.52} \\
+6. harsher shrink ($\lambda_{\mathrm{hidden}} = 7\cdot10^{-3}$) & 13 & 24,373,088 & 98.70 & dense (fallback) & 0.62 \\
+\bottomrule
+\end{tabular}

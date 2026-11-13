@@ -4,7 +4,7 @@
 |---|---|---|
 | `mmnn_a.py` | (a) | Algorithm 1 from first principles (numpy): tanh MLP, hinge loss on a linear SVM head, soft-threshold shrink, freezing and backward cascade, `trace.txt` with the stopping criterion. |
 | `mmnn_b.py` | (b) | Competitive sparse network within the 10-minute budget (numpy only). |
-| `training.py` | (c) | Sparse GenderInception on CelebA (PyTorch, Kaggle T4): K = 55,609 at 98.08 % public accuracy. |
+| `training.py` | (c) | Sparse GenderInception on CelebA (PyTorch, Kaggle T4): K = 1,564 at 97.77 % public accuracy. |
 | `tools/` | | Verification and experiment scripts (not part of the submission). |
 
 Course material (statement PDF, datasets, checker scripts, reference weights)
@@ -109,30 +109,40 @@ See `docs/part_b_experiments.md` for the search, including what did not work.
 
 ## Part (c): method and results
 
-`training.py` is the SVM-head method of the statement applied to all of
-InceptionV3: starting from `base_model.pt`, hinge loss on `head[-1]`, and
-after every SGD step a soft-threshold shrink of every conv and linear weight
-with c = lr * lambda (lambda_hidden = 5e-3, lambda_head = 1e-4). SGD with
-Nesterov momentum 0.9, lr 0.01 with a cosine decay over 10 epochs, batch 128,
-fp16 autocast, horizontal flips. Exact zeros are frozen with masks at the end
-of every epoch and the masks are applied after every step. After every epoch
-it scores the public test as `check_part_c.py` does (eval mode, float32, no
-TF32) and keeps the sparsest model with public accuracy >= 0.975 in
-`sparse_model.pt`; `progress.json` records every epoch.
+`training.py` starts from `base_model.pt` and runs two stages:
+1. **Resolution- and BatchNorm-aware SVM shrink (10 epochs):** hinge loss on
+   `head[-1]`, soft-threshold shrink of every conv/linear weight with spatial
+   scaling `max(1, H*W / 169) ** 0.25` (`lam_hidden = 5e-3`, `lam_head = 1e-4`),
+   soft-threshold shrink of BatchNorm `gamma` (`lam_bn = 1e-3`), Nesterov
+   momentum clearing on zero weights, cosine decay to `lr_min = 5e-4`, and
+   end-of-epoch freezing plus an exact forward/backward zero-channel cascade
+   and constant-bias folding (`cascade_and_fold`).
+2. **Progressive dust-snapping + distillation fine-tuning (7 stages x 3 epochs):**
+   steps `K` down `[16000, 10000, 6500, 4500, 3200, 2300, 1700]` by zeroing the
+   smallest BatchNorm-scaled weights (keeping up to 8 per block), runs
+   `cascade_and_fold`, fine-tunes surviving weights without hidden shrink on a
+   50/50 blend of hinge loss and logit distillation from `base_model.pt`, and
+   refreshes BatchNorm running stats in float32.
 
-Result (Kaggle T4, 0.40 h): K = 55,609 of 24,373,088 weights, public accuracy
-98.08 %, both confirmed on CPU with `check_part_c.py`. The submitted file is
-`kaggle/output/col774-a4c-shrink2/sparse_model.pt`.
+After every checkpoint it scores `public_test.npz` exactly as `check_part_c.py`
+does and saves the sparsest model with public accuracy `>= 0.976`.
 
-The same script also does gradual magnitude pruning (`"stages" > 0`), which we
-tried first; it is worse (K = 462,761 at 97.58 %). The runs in the report:
+Result (Kaggle T4, 1.52 h): **K = 1,564 of 24,373,088 weights (0.0064 %)**,
+public accuracy **97.77 %** (444 / 19,867 misclassified), both confirmed on CPU
+with `check_part_c.py`. Intermediate checkpoints of the same run reach 98.31 %
+at K = 4,465 and 98.15 % at K = 3,051. The submitted weight file is
+`kaggle/output/col774-a4c-v2/sparse_model.pt`.
+
+All six Kaggle runs in the report:
 
 | run | overrides |
 |---|---|
-| 1. pruning, 2 epochs per stage | `{"lam_hidden": 0, "hinge_epochs": 1, "stages": 24, "epochs_per_stage": 2, "finetune_epochs": 2}` |
-| 2. shrink, lambda 5e-4 | `{"lam_hidden": 5e-4}` |
-| 3. shrink, lambda 5e-3 (final) | none |
-| 4. pruning, 5 epochs per stage | `{"lam_hidden": 0, "hinge_epochs": 1, "stages": 24, "epochs_per_stage": 5, "finetune_epochs": 4}` |
+| 1. pruning, 2 ep/stage | `{"lam_hidden": 0, "res_power": 0, "lam_bn": 0, "hinge_epochs": 1, "snap_targets": [], "stages": 24, "epochs_per_stage": 2, "finetune_epochs": 2, "target_acc": 0.975}` |
+| 2. plain shrink, lambda 5e-4 | `{"lam_hidden": 5e-4, "lr_min": 0, "res_power": 0, "lam_bn": 0, "snap_targets": [], "target_acc": 0.975}` |
+| 3. plain shrink, lambda 5e-3 | `{"lam_hidden": 5e-3, "lr_min": 0, "res_power": 0, "lam_bn": 0, "snap_targets": [], "target_acc": 0.975}` |
+| 4. pruning, 5 ep/stage | `{"lam_hidden": 0, "res_power": 0, "lam_bn": 0, "hinge_epochs": 1, "snap_targets": [], "stages": 24, "epochs_per_stage": 5, "finetune_epochs": 4, "target_acc": 0.975}` |
+| 5. res/BN shrink + cascade + snap/KD (final) | none |
+| 6. harsher shrink (lambda 7e-3) | `{"lam_hidden": 7e-3, "res_power": 0.35, "lam_bn": 1.5e-3, "snap_targets": [12000, 7500, 5000, 3400, 2300, 1600, 1100, 800]}` |
 
 `kaggle/push.sh` uploads `training.py` as a private dataset and pushes a
 script kernel that runs it on a T4; download the results with
@@ -140,16 +150,21 @@ script kernel that runs it on a T4; download the results with
 
 ## Report
 
-`report/report.pdf` is built from `report/report.template.html`. Every table
-in it is generated from the result files in `report/results/`, and the figures
-come from `report/make_figures.py`:
+`report/report.pdf` is built from the LaTeX source `report/report.tex` (edit
+the text there). Every data table is generated from the result files in
+`report/results/` into `report/generated/*.tex`, and the figures
+(`report/figures/*.pdf`) come from `report/make_figures.py`:
 
 ```bash
 python -I tools/report_a_runs.py <synthetic_binary> <checker>/checker_weights/example_long_run/param.txt
 python -I tools/report_b_collect.py <synthetic_binary> <dir with the final w_*.npy>
 python -I report/make_figures.py
-python -I report/build_report.py    # prints the HTML to PDF with headless Chrome
+python -I report/build_report.py    # writes report/generated/, compiles report.tex with Tectonic
 ```
+
+Tectonic (a self-contained LaTeX engine, in `environment.yml`) downloads the
+LaTeX packages it needs on its first run. Since `report/generated/` is
+committed, `cd report && tectonic report.tex` also works without Python.
 
 `report_a_runs.py` runs the 21 part (a) experiments in parallel (about 7
 minutes). Part (b) uses the logs in `report/results/b/logs`.

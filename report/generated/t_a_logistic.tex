@@ -1,0 +1,11 @@
+\begin{tabular}{lcrrrrrr}
+\toprule
+output unit and loss & shrink + freezing & epochs & public acc.\ \% & $W_1$ (704) & $W_2$ (2080) & $W_3$ (33) & total (2817) \\
+\midrule
+SVM head (hinge) & yes & 50 & 99.835 & 231 & 205 & 8 & 444 \\
+SVM head (hinge) & no & 50 & 99.995 & 704 & 2080 & 33 & 2,817 \\
+sigmoid + logistic & no & 50 & 50.615 & 704 & 2080 & 33 & 2,817 \\
+sigmoid + logistic & no & 120 & 99.980 & 704 & 2080 & 33 & 2,817 \\
+sigmoid + logistic & yes & 50 & 50.195 & 0 & 3 & 4 & 7 \\
+\bottomrule
+\end{tabular}

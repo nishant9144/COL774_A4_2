@@ -12,6 +12,6 @@ checker_material/
 kaggle/build/
 kaggle/output/
 .DS_Store
-# the report: the PDF is kept, the filled-in HTML is a build product
+# the report: its PDF and figures are kept
 !report/report.pdf
-report/report.html
+!report/figures/*.pdf

@@ -9,6 +9,7 @@ dependencies:
   # report figures and tooling
   - matplotlib
   - pdfplumber
+  - tectonic   # compiles report/report.tex
   # part (c) local smoke tests (CPU)
   - pytorch
   - torchvision

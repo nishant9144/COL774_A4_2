@@ -1,0 +1,596 @@
+% COL774 Assignment 4, part 2 report. Build with: python report/build_report.py
+% (writes generated/*.tex from results/ and compiles this file with Tectonic).
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage{subcaption}
+\usepackage{caption}
+\usepackage[T1]{fontenc}
+\usepackage{siunitx}
+\usepackage{url}
+\usepackage[section]{placeins}
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small,labelfont=bf}
+\captionsetup[table]{position=top}
+
+% float placement and line breaking
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.12}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{14pt plus 4pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+\setlength{\emergencystretch}{2em}
+\def\UrlBreaks{\do\/}
+\setlength{\tabcolsep}{4pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\newcommand{\lamhead}{\lambda_{\mathrm{head}}}
+\newcommand{\lamhid}{\lambda_{\mathrm{hidden}}}
+\newcommand{\Ew}{E_w}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\input{generated/values}
+
+\title{\vspace{-3.5em}COL~774 Assignment 4 --- Report\\ \large Part 2 ---
+Maximum-Margin Sparse Neural Networks}
+\author{Nishant Kumar (Entry No.: 2023CS10522) \and Manvendra Rajpurohit (Entry No.: 2023CS10936)}
+\date{\vspace{-1em}}
+
+\begin{document}
+\maketitle
+\vspace{-2.2em}
+
+\paragraph{Summary.}
+\textbf{(a)} \code{mmnn\_a.py} implements Algorithm~1 from first principles. Its weights match every released
+reference checkpoint exactly (all four metrics 0 at all seven checkpoints of all five configurations) with numpy
+1.26.4 and 2.5.2. The example network reaches 99.83\,\% with 444 of its 2,817 weights, and the stopping criterion
+fires at epoch 42; with the logistic loss the same network is still at chance after 50 epochs.
+\textbf{(b)} \code{mmnn\_b.py} scores $M = 32$, $K = 107$, $S = 139$ on the released public test set (the part (a)
+example: 477) and $S = 140$--$147$ on held-out test sets of three freshly generated datasets, in 480\,s. The learned
+network is a readable parity circuit (Section~\ref{sec:b-network}).
+\textbf{(c)} \code{sparse\_model.pt} keeps $K = 1{,}564$ of the 24.4 million weights of InceptionV3 (0.0064\,\%, a
+$15{,}584\times$ reduction) at $A = 97.77\,\%$ on the public test set, trained in 1.52\,h on a Kaggle T4: resolution-
+and BatchNorm-aware SVM shrink with an exact zero/constant cascade and bias folding, followed by progressive
+dust-snapping and unpenalized distillation fine-tuning from \code{base\_model.pt}. It is $35.6\times$ smaller than
+plain uniform shrink ($55{,}609$) and $296\times$ smaller than gradual magnitude pruning ($462{,}761$).
+
+{\raggedright All code, experiment scripts and raw logs are in the project repository: \path{tools/report_a.py} and
+\path{tools/report_a_runs.py} (part (a) experiments), \path{tools/exp_b.py} and the logs in
+\path{report/results/b/logs} (part (b) search), \path{report/make_figures.py} (figures) and
+\path{report/build_report.py} with \path{report/report.tex} (this report; every table is generated from the result
+files).\par}
+
+% ===========================================================================
+\section{Part (a): deterministic max-margin network}
+
+\subsection{Implementation}
+\code{mmnn\_a.py} follows Algorithm~1 literally. The data are read as float64; the weights are float32 matrices with
+the bias in row~0, initialised exactly as specified (one \code{numpy.random.seed}, then one
+\code{numpy.random.normal} call per layer). The forward pass computes $Z^{(l)} = [1\ A^{(l-1)}]\,W^{(l)}$,
+$A^{(l)} = \tanh Z^{(l)}$ and the linear score $f$ in float64. The output error is (12),
+$\delta_i = -y_i s_i/n$ with $s_i = \mathbf{1}[y_i f_i < 1]$, and back-propagation uses (6) with
+$g'(Z) = 1 - A^2$. All gradients of an iteration are computed from the weights before it; then every layer gets the
+masked gradient step and, from epoch $\Ew$ on, the shrink (13) of its non-bias rows. This update, and the freezing
+and cascade at the end of every epoch $\ge \Ew$, are the statement's code verbatim, so a weight becomes exactly zero
+exactly when it does in the reference.
+
+After every epoch the program scores the whole training set to obtain $S_e$, keeps $T_e$ as a boolean mask over the
+training points from $e_0$ on, and evaluates (15) in integers against the stored counts of epoch $e - P$. Training
+always runs all epochs and the criterion is only recorded in \code{trace.txt}.
+
+\textbf{Verification.} A debugging hook (not used by the submitted run) dumped the weights at the seven checkpoints of
+all five released configurations, and \code{check\_weights.py} compared them with the references: every layer of
+every checkpoint matches exactly (NMSE = NMAE = maximum relative error = 0 and ZMIS = 0; 88 layer comparisons), and
+all five \code{trace.txt} files are identical to the reference traces. This holds with numpy 1.26.4 (the version of
+the evaluation machine, on Python 3.12) and with numpy 2.5.2.
+
+\subsection{Training behaviour of the example}
+We use the configuration of the statement's example (\code{example\_long\_run}): $[10, 64, 32, 1]$, 50 epochs,
+batch 64, $\eta = 1/\sqrt{\text{epoch}}$, $\lamhead = 0.002$, $\lamhid = 10^{-4}$, $\Ew = 15$, $P = 3$, seed 42. Our run
+reproduces the numbers of the statement: 99.83\,\% public-test accuracy, 444 non-zero weights, criterion firing at
+epoch 42. Figure~\ref{fig:a-training} and Table~\ref{tab:a-epochs} show its course.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/a_training.pdf}
+\caption{Training behaviour of the example. Dotted line: $\Ew = 15$, the first epoch of the constraint phase; dashed
+line: epoch 42, where the stopping criterion first fires. Everything is measured after the freezing and cascade of the
+epoch; the losses and $|S_e|$ on the whole training set ($N = 200{,}000$). In (b) the axis starts at 99\,\%: epochs
+1--3 are below it (Table~\ref{tab:a-epochs}). (e) counts the zero (frozen) entries of each weight matrix, biases
+included.}
+\label{fig:a-training}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{The example at selected epochs. $H$ is the hinge loss and $J$ the objective (11), both on the whole training
+set; $J$ adds $\lamhead\|\tilde W^{(L)}\|_1 + \lamhid\sum_l\|\tilde W^{(l)}\|_1$ to $H$ at every epoch, including the
+warm-up.}
+\label{tab:a-epochs}
+\input{generated/t_a_epochs}
+\end{table}
+
+\textbf{Warm-up (epochs 1--14).} At first almost every point is a support vector ($|S_1| = 186{,}827$, 93\,\% of
+$N$). The pattern is learned abruptly between epochs 3 and 5 (73.1\,\% $\to$ 99.5\,\% $\to$ 99.84\,\%), and the
+street then empties: $|S_e|$ falls to 271 at epoch 14 and $H$ to 0.0018. $J$ rises slightly over the same epochs
+(0.131 $\to$ 0.148), because the weights grow while the margin widens.
+
+\textbf{Constraint phase.} In the first epoch with the shrink, 996 weights reach zero and are frozen ($K$: 2,817
+$\to$ 1,821). Shrinking all weights shrinks the scores, so points re-enter the street: $|S_e|$ jumps to 2,863, and
+$H$ more than doubles while $J$ drops from 0.148 to 0.090. The constraint phase is therefore also the start of the
+touched set: $e_0 = 15$, the first epoch $\ge \Ew$ with $|S_e| < N/10$. From there $|T_e|$ grows to 16,777
+(8.4\,\% of the training set touched the margin at some point) and the network keeps losing weights, fast at first
+and then slowly: 840 at epoch 20, 592 at epoch 30, 444 at epoch 50. The second layer is pruned hardest (90\,\% of
+its entries frozen at the end, against 67\,\% of the first layer and 76\,\% of the head matrix). Accuracy dips from
+99.88\,\% to 99.80\,\% around epoch 20 and recovers to 99.83\,\%.
+
+\textbf{Stopping criterion.} It fires at epoch 42: over epochs 39--42, 143 new points were touched
+($200\cdot143 = 28{,}600 < N$) and 12 more weights were frozen ($200\cdot12 = 2{,}400 < W_{\mathrm{tot}} =
+2{,}817$). At epoch 41 the 24 weights frozen over the last three epochs were still too many, so the frozen-weight
+condition is the one that decides here; the touched points have been growing by less than 0.5\,\% of $N$ per three
+epochs since epoch 30. Once set, stop stays 1 until epoch 50.
+
+\subsection{Non-zero head weights and support vectors}
+Section B.4 argues that at an optimal vertex of the 1-norm SVM the number of non-zero weights is at most the number
+of support vectors on the margin. In the example the head has 32 non-zero weights during the warm-up, when there is no
+constraint, and falls to 7 once the constraint starts (Figure~\ref{fig:a-training}d), while the number of support
+vectors stays between 2,863 and 7,961. The bound holds at every epoch, by a wide margin in the constraint phase: there
+the ratio is at most 1\,\% (27 weights for 2,863 support vectors at epoch 15) and 0.13\,\% at the end (7 for 5,561).
+Even in the warm-up the head never has more non-zero weights than there are support vectors (32 against at least
+271). The bound is far from tight for two reasons. First, $|S_e|$ counts every point inside the street, while only
+points exactly on the margin pin down the weights. Second, the points of one cell have almost the same features
+$\phi(x)$ after the tanh layers, so thousands of support vectors give only a few distinct constraints. The direction
+of the effect is what B.4 predicts: as the margin constraint tightens, the head keeps fewer weights than there are
+active constraints, and the rest is exactly zero. With features that keep changing this is a mechanism, not a
+guarantee, as the statement notes.
+
+\subsection{Effect of $\lamhead$, $\lamhid$ and $\Ew$}
+We changed one setting of the example at a time and trained for the same 50 epochs (Figure~\ref{fig:a-sweeps},
+Table~\ref{tab:a-sweeps}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/a_sweeps.pdf}
+\caption{Final number of non-zero weights $K$ (top, log scale) and public-test accuracy (bottom) after the 50 epochs
+of the example, changing one setting at a time. The hollow marker is the example's value. A triangle on the axis is a
+value outside the plotted range ($\Ew = 1$: $K = 1$ and 50.2\,\%).}
+\label{fig:a-sweeps}
+\end{figure}
+
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{$\boldsymbol{\lamhid}$ drives the size.} From 0 to $10^{-3}$, $K$ falls from 1,629 to 176. With
+$\lamhid = 0$ the hidden layers lose weights only through the cascade, so the first layer stays completely dense (704
+non-zero): inputs disappear only with dead units. Accuracy is flat (99.84--99.88\,\%) up to $3\cdot10^{-4}$, which
+gives $K = 263$ at 99.88\,\%, better than the example on both counts; at $10^{-3}$ one group of cells is lost
+(98.94\,\%).
+\item \textbf{$\boldsymbol{\lamhead}$ mostly sets the head.} Its non-zero weights go from 32 ($\lamhead = 0$, no head
+shrink) to 5 (0.016). Total $K$ changes much less (between 435 and 499), since the head has only 33 entries and a zero
+head weight saves weights elsewhere only when it kills a second-layer unit through the cascade. Accuracy holds up to
+0.004 and drops to 98.9\,\% from 0.008: too wide a margin budget for the head, and a group of cells is given up.
+\item \textbf{$\boldsymbol{\Ew}$ trades sparsity against risk.} With $\Ew = 1$ the shrink acts before the network has
+learned anything and the whole network is frozen (one non-zero weight, 50.2\,\%), as Section B.6 says. $\Ew = 5$, just
+after the network has learned the pattern (Table~\ref{tab:a-epochs}), gives the sparsest result ($K = 354$,
+99.86\,\%). Every later start leaves fewer constraint epochs and more weights: 444 at 15, 515 at 25, 746 at 40 (where
+the criterion never fires within 50 epochs) and 2,817 without a constraint phase. Accuracy stays at 99.81--99.86\,\%
+whenever there is a constraint phase that starts after the pattern is learned.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering\small
+\caption{All runs of Figure~\ref{fig:a-sweeps} (the example's values in bold). Stop epoch: the first epoch with
+stop~=~1 in \code{trace.txt} (--: not within 50 epochs).}
+\label{tab:a-sweeps}
+\input{generated/t_a_sweeps}
+\end{table}
+
+\subsection{The same network without the SVM head}
+Following Section B.8 we replaced the SVM head by a sigmoid output unit trained with the binary logistic loss of
+Assignment~2 (labels mapped to $\{0, 1\}$), keeping the architecture, the initial weights (seed 42), the batch size and
+the learning-rate schedule. The logistic gradient reuses our back-propagation with the output error
+$(\sigma(f) - t)/n$. We ran it with neither shrink nor freezing (as the statement asks), and again with the example's
+shrink and freezing.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/a_logistic.pdf}
+\caption{Public-test accuracy of the example network trained with the SVM head (hinge loss) and with a sigmoid output
+unit and the logistic loss, each with and without the example's shrink and freezing; same architecture, initial
+weights, batch size and learning-rate schedule. The logistic run without shrink was continued to 120 epochs. The two
+SVM curves overlap (99.83\,\% and 99.995\,\% at epoch 50), and so do the two logistic curves up to epoch 50.}
+\label{fig:a-logistic}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Non-zero weights of every matrix (size in brackets) and accuracy for the runs of
+Figure~\ref{fig:a-logistic}.}
+\label{tab:a-logistic}
+\input{generated/t_a_logistic}
+\end{table}
+
+With the SVM head the network learns the pattern in 4--5 epochs (99.84\,\% at epoch 5 without shrink, and a single
+public-test mistake, 99.995\,\%, from epoch 30 on). With the logistic loss it is still at chance after the 50 epochs
+of the example (50.6\,\%, all 2,817 weights non-zero); its accuracy creeps up after epoch 60, jumps at epochs 87--89
+(60\,\% $\to$ 81\,\% $\to$ 96\,\% $\to$ 99\,\%) and reaches 99.9\,\% at epoch 100: about 18 times more epochs, as
+stated in Section B.8. With the example's shrink and freezing the logistic network never learns at all: the shrink
+starts at epoch 15 while it is still at chance, nothing pushes back, and freezing makes the losses permanent. It ends
+with 7 non-zero weights (none in the first layer, so the output is a constant) and 50.2\,\%. The SVM network under the
+same shrink keeps 444 weights and 99.83\,\%. We read this as the effect described with Figure 3 of the statement: with
+the hinge loss the gradient comes only from the support vectors, and each of them pushes with full strength
+($\pm1/n$) however few they are, whereas the logistic gradient is a small, nearly cancelling sum over every example.
+We did not test this explanation further.
+
+\subsection{After the stopping criterion fires}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Accuracy and size when the criterion first fires and at the end of the 50 epochs, for the example and two
+other seeds.}
+\label{tab:a-stop}
+\input{generated/t_a_stop}
+\end{table}
+
+Stopping when the criterion fires would have cost no accuracy (Table~\ref{tab:a-stop}). In the example the accuracy at
+epoch 42 equals the final one (99.83\,\%), and over all 16 SVM runs of this section in which the criterion fires, the
+final accuracy differs from the accuracy at the stop by at most 0.025 percentage points (5 test points). What the
+remaining epochs buy is sparsity: stopping would have kept between 0.5\,\% and 27\,\% more weights (6.5\,\% in the
+example, 473 against 444), while saving between 2\,\% and 44\,\% of the epochs (16\,\% in the example). So the
+criterion is a good point to stop if the training time matters and the size only roughly; the weights it leaves would
+mostly still be shrunk away.
+
+% ===========================================================================
+\section{Part (b): accurate sparse network}
+
+\subsection{What the data asks for}\label{sec:b-data}
+On the released data the label is a parity: $y = \sigma\prod_{i=1}^{10}\operatorname{sign}(x_i)$ with a global sign
+$\sigma = -1$, the cuts at 0 after the z-scoring, and no point within $|x_i| < 0.165$ (the band of width 0.1 in raw
+units). Two consequences shape everything below.
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item A classifier that only depends on the signs is right or wrong for a whole cell at a time. With 1,024 cells, one
+wrong cell costs about 20 of the 20,000 test points, so $S = K + 20 \times (\text{wrong cells})$ plus a few stray
+points near the bands.
+\item A small exact network exists. Ten first-layer units that each read one feature, $h_i = \tanh(a_i x_i)$, binarise
+the inputs. The label only depends on the signed count $s = \sum_i \pm h_i \in \{-10, -8, \dots, 10\}$, and it
+alternates as $s$ grows by 2. A second layer of threshold units $\tanh(u(s - t))$ at $t = \pm1, \pm3, \dots, \pm9$
+(each reading all ten binarisers: 11 weights) and a linear head represent it exactly:
+$K = 10 + 10\cdot11 + 11 = 131$ with $M \approx 0$. Dropping the two outer thresholds saves 24 weights but
+misclassifies the two cells with $|s| = 10$ (about 40 points): $S \approx 147$.
+\end{itemize}
+Nothing of this is built into the program. The data, the labelling and the network are learned from scratch on every
+run; the analysis only guided the choice of architecture and of the pruning rule, and it explains the results.
+
+\subsection{Final method}
+Each run of \code{mmnn\_b.py} repeats the procedure of Table~\ref{tab:b-config} from new random weights until the
+budget is used, scores every intermediate network on \code{public\_test.npz} ($S = M + K$, with $M$ scaled to 20,000
+rows), and keeps the best one on disk.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The final configuration (one restart).}
+\label{tab:b-config}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{0.2\linewidth}L@{}}
+\toprule
+architecture & $[10, 64, 32, 1]$, tanh hidden units, 2,817 weights; the same in every restart, so line 3 of
+\code{my\_params.txt} always matches the weight files.\\ \addlinespace
+loss and head & hinge loss (12) on the linear SVM head; 1-norm margin constraint on the head through the shrink
+(13).\\ \addlinespace
+initialisation & Xavier (normal), random, seeded with the restart number; never computed from the data.\\ \addlinespace
+optimiser & plain mini-batch gradient descent with masks, batch 64, data shuffled every epoch.\\ \addlinespace
+learning rate & $\eta = 1/\sqrt{\text{epoch}}$ in the warm-up and constraint phase; $\eta = 0.05$ when
+fine-tuning.\\ \addlinespace
+warm-up & 8 epochs, no shrink ($\Ew = 9$).\\ \addlinespace
+constraint phase & 16 epochs; $\lamhead = 0.002$, $\lamhid = 10^{-4}$; freezing of exact zeros and the cascade after
+every epoch. Our cascade also folds a unit whose inputs are all frozen into the next layer's biases (it outputs the
+constant $\tanh(\text{bias})$), which keeps the function and removes its outgoing weights.\\ \addlinespace
+freezing rule & besides exact zeros: greedy pruning. The weights are visited from the smallest, and a weight is frozen
+at zero when removing it costs fewer than $N/20{,}000 = 10$ additional training mistakes, the expected cost of one
+test mistake, which is what a weight is worth in $S$. Removing one weight changes one column of one layer, so its
+effect is computed from cached activations, and a pruning round takes seconds.\\ \addlinespace
+fine-tuning & 3 rounds of pruning, each followed by 2 epochs of hinge-loss training without shrink.\\ \addlinespace
+stopping & a fixed schedule of 30 epochs per restart; restarts until 480\,s from process start; the network with the
+best validation $S$ is kept.\\ \addlinespace
+time budget & a hard internal deadline at 480\,s (the limit is 600\,s), checked every 200 mini-batches and before
+every pruning candidate; weight files and \code{my\_params.txt} are written atomically whenever the best network
+improves, so a valid result is on disk from the first second; BLAS limited to one thread; nothing printed.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{How we got there}
+Table~\ref{tab:b-search} lists the search in the order it was done; Figure~\ref{fig:b-search} shows every run, and
+Figure~\ref{fig:b-trajectory} the restart that produced the submitted network.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The search in the order it was done, with what each step changed (validation $M$, $K$, $S$ on the released
+data). The full log, including negative results, is \code{docs/part\_b\_experiments.md}.}
+\label{tab:b-search}
+\begin{tabularx}{\linewidth}{@{}r>{\raggedright\arraybackslash}p{0.33\linewidth}L@{}}
+\toprule
+\# & step & outcome\\
+\midrule
+0 & reference: the part (a) example & $M$ 33, $K$ 444, $S$ 477.\\ \addlinespace
+1 & small net $[10,32,16,1]$, $\eta_0 = 0.5$, 4 warm-up epochs, then shrink & never learns (chance); the shrink then
+freezes the whole network. Learning needs a larger step and more units.\\ \addlinespace
+2 & $\eta_0 = 1$, $[10,64,32,1]$, no shrink & learns at epochs 5--6 (a sharp transition); $M$ 32 at epoch 8 with all
+2,817 weights.\\ \addlinespace
+3 & constraint phase on $[10,32,32,1]$, $\lambda = 0.002 / 10^{-4}$, 20 epochs & $M$ 25, $K$ 302, $S$ 327. Larger
+$\lambda$ ($0.005 / 3\cdot10^{-4}$) gives $S$ 262; $0.01 / 10^{-3}$ loses a group of cells ($M$ 417).\\ \addlinespace
+4 & greedy pruning + fine-tuning (the main gain) & $S$ 327 $\to$ 176 $\to$ 171 ($M$ 23, $K$ 148). The pruned network
+already showed the parity structure: 10 binarisers and a few threshold units. A bug found here (a folded constant was
+lost when the receiving bias was frozen) was fixed, and the cached evaluation was checked against a full forward
+pass.\\ \addlinespace
+5 & architecture & $[10,64,32,1]$: $S$ 139 ($M$ 32, $K$ 107); $[10,32,16,1]$: 145; $[10,24,24,1]$: 148;
+$[10,32,32,16,1]$: 153 ($M$ 22, $K$ 131). Bottlenecks ($[10,16,1,16,1]$, $[10,32,1,16,1]$, $[10,32,2,16,1]$) never
+learn; $[10,32,4,16,1]$ reaches $K$ 75 but loses 11 cells ($S$ 292); $[10,128,64,1]$ learns every cell when dense but
+loses some under the shrink ($S$ 150--264) and is 2--4 times slower.\\ \addlinespace
+6 & other settings & shrinking the hidden biases: no gain (174 / 178); $\lamhead$ 0.001 / 0.003: 169 / 173; a $\lambda$
+schedule (ramp): 143--166; 4 fine-tuning epochs: no change.\\ \addlinespace
+7 & restarts within the budget & single runs vary a lot with the seed (143--318), so the program restarts until
+480\,s and keeps the best validation $S$.\\ \addlinespace
+8 & review round: why $S$ stays near 140 & the two wrong cells are always the two with $|s| = 10$
+(Section~\ref{sec:b-network}), and dense training learns them only at epochs 13--28. A longer warm-up or a smaller
+$\lamhead$ did not keep them (best $S$ 141--161, fewer restarts). Only 29\,\% of restarts reach the clean structure;
+the others keep first-layer units that read 6--10 inputs.\\ \addlinespace
+9 & review round: fixes and trials & folding also input-less units with a zero bias: $K$ 108 $\to$ 107 ($S$ 140
+$\to$ 139), kept. A stronger shrink on layer 1: mean $S$ per restart 198 $\to$ 182, best unchanged, not kept.
+Removing whole multi-input units with fine-tuning: mean $S$ per restart 198 $\to$ 159, but it costs time, fewer
+restarts fit, and end to end it never helped (one held-out set: 140 $\to$ 147), not kept.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/b_search.pdf}
+\caption{The search: validation mistakes $M$ against non-zero weights $K$, one point per run or per restart (the best
+network of that restart). Grey curves are lines of constant $S = M + K$. ``Earlier search'' are the runs of steps
+0--5 of Table~\ref{tab:b-search} for which both $M$ and $K$ were recorded; the other groups are every restart of the
+review-round experiments. Restarts that died ($K = 0$, $M \approx 10{,}000$) are not shown. The final recipe produces
+both the clean networks ($K \approx 107$, $M \approx 32$) and the messier ones ($K$ 130--220); restarts and selection
+pick a clean one.}
+\label{fig:b-search}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/b_trajectory.pdf}
+\caption{The restart that produced the submitted network on the released data, evaluated after every epoch and every
+pruning round (dotted lines). The warm-up learns the pattern at epochs 5--8 with all weights; the constraint phase
+cuts $K$ from 2,817 to 347 with $M$ unchanged; the first pruning round takes $K$ to 131, and the next two to 115 and
+107.}
+\label{fig:b-trajectory}
+\end{figure}
+
+\subsection{The learned network}\label{sec:b-network}
+The submitted network for the released data has $K = 107$: 10 weights in $W^{(1)}$, 88 in $W^{(2)}$ and 9 in the
+head, and it is exactly the parity circuit of Section~\ref{sec:b-data} with two thresholds missing.
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{First layer:} 10 of the 64 units survive (54 removed). Each reads exactly one feature, a different one
+for each unit, with weight $\pm6.0$--$6.5$ and a bias of exactly 0 (Table~\ref{tab:b-binarisers}): a binariser that
+cuts at 0.
+\item \textbf{Second layer:} 8 of the 32 units survive (24 removed). Each reads all ten binarisers with nearly equal
+absolute weights (spread 4--6\,\%) and a sign pattern that is the same for all units up to a global sign, so each
+computes a threshold on $s$. The thresholds are at $s = -6.8, -5.0, -3.0, -1.0, 1.0, 3.0, 5.0, 6.7$
+(Table~\ref{tab:b-thresholds}): one between every two neighbouring values of $s$ from $-8$ to 8.
+\item \textbf{Head:} 8 weights and a bias.
+\item \textbf{Mistakes:} all 32 public-test mistakes are in the two cells with $s = \pm10$ (19 + 13 points), where the
+missing outer thresholds would be (Figure~\ref{fig:b-network}). Adding them would cost $2 \times 12 = 24$ weights and
+save about 40 mistakes; the training procedure never learns them in time (Table~\ref{tab:b-search}, step 8).
+\item \textbf{Inputs:} no input feature can be removed, and none was. The label is the parity of all ten signs: two
+cells that differ only in feature $i$ have opposite labels, so a network that ignores feature $i$ gives the same answer
+to both and is wrong on one of them, i.e.\ on half of the data.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering\small
+\caption{The ten surviving first-layer units (binarisers): the feature each one reads and its weight; all biases are
+exactly 0.}
+\label{tab:b-binarisers}
+\input{generated/t_b_binarisers}
+\bigskip
+\caption{The eight surviving second-layer units, as thresholds on $s$ (the signed sum of the binariser outputs in the
+orientation of the first unit): mean and relative spread of their ten input weights and their head weight.}
+\label{tab:b-thresholds}
+\input{generated/t_b_network}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/b_network.pdf}
+\caption{The submitted network on the public test set. (a) For each value of $s$, the label of its test points (top)
+and the network's prediction (bottom): they agree everywhere except at $s = \pm10$. (b) Test points and mistakes per
+value of $s$ (log scale).}
+\label{fig:b-network}
+\end{figure}
+
+\subsection{Results}
+The hidden test set is generated like the released data with another seed and possibly flipped labels. To estimate
+the score on it we generated three datasets the same way (\code{tools/make\_synthetic.py}: seeds 1--3, labels flipped
+for 1 and 3), each with a third 20,000-row split that the program never sees, and ran the final program on each
+(Table~\ref{tab:b-heldout}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{The final \code{mmnn\_b.py}. Each run takes 480\,s on an Intel i7-1255U (the released-data run is a plain
+command-line run: 480.2\,s, nothing printed, no problems reported by \code{check\_part\_b.py}).}
+\label{tab:b-heldout}
+\input{generated/t_b_heldout}
+\end{table}
+
+The held-out $S$ is within 3 of the validation $S$ used for the selection: because mistakes come in whole cells,
+selecting on the public test set hardly over-fits it. The deadline is wall-clock time, so a slower grading machine
+runs fewer restarts but does not overrun.
+
+\subsection{Limitations}
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item About 29\,\% of restarts end with the clean structure (31 restarts counted in the review round). With the 5 to
+10 restarts that fit in the budget, there is a 3--18\,\% chance that none does; the result is then about
+$S$ 160--180.
+\item The two outer thresholds are never learned, which costs about 15 in $S$ compared with the 10-threshold network
+(131).
+\end{itemize}
+
+% ===========================================================================
+\section{Part (c): sparse InceptionV3 on CelebA}
+
+The submitted \code{sparse\_model.pt} has $\boldsymbol{A = 97.77\,\%}$ on the public test set (444 of 19,867 images
+misclassified) with $\boldsymbol{K = 1{,}564}$ non-zero weights, 0.0064\,\% of the 24,373,088 weights of
+\code{base\_model.pt} (98.70\,\%)---a $15{,}584\times$ compression. \code{check\_part\_c.py} gives the exact same $A$
+and $K$ on CPU and on the T4, with no warnings. Training took 1.52\,h on a single Kaggle T4.
+
+\subsection{Why plain uniform shrink stops at 55,609 weights}
+Applying the plain Section~B.7 recipe ($\lamhid = 5\cdot10^{-3}$, 10 epochs of cosine-decayed SGD) already beat
+gradual magnitude pruning by $8\times$ ($K = 55{,}609$ at 98.08\,\%, run~3 below), but inspecting its weights exposed
+four bottlenecks keeping $K$ $35\times$ larger than necessary:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{Un-frozen ``dust'' from vanishing shrink and momentum revival.} Of the 55,609 weights of run~3, 40\,\%
+(22,105) had $|w| < 10^{-4}$ and zeroing $|w|\cdot|\gamma|/\sqrt{\mathrm{var}+\epsilon} < 0.005$ with \emph{no}
+retraining cut $K$ from 55,609 to 19,845 without losing accuracy. Cosine decay drives $\eta_t \to 0$ at the end of the
+run, killing the soft-threshold step $c_t = \eta_t\lambda$; meanwhile Nesterov momentum buffers revive weights that
+hit zero mid-epoch before end-of-epoch freezing runs, and training never has an unpenalized phase where surviving
+weights can adapt without shrinkage bias.
+\item \textbf{BatchNorm scale invariance.} Every convolution is followed by \code{BatchNorm2d(eps=0.001)}. As a filter
+$w_c$ shrinks, its batch variance $\sigma_c^2$ shrinks as $\|w_c\|^2$, so BatchNorm divides by
+$\sqrt{\sigma_c^2 + \epsilon}$ and amplifies $\partial L/\partial w_c$ by up to $1/\sqrt{0.001} = 31.6\times$ while
+$\gamma_c \approx 1$ stays untouched (biases and BatchNorm parameters cost 0 in $K$). Every block of run~3 hit this
+$31.6\times$ gain ceiling.
+\item \textbf{Spatial-resolution gradient imbalance.} A convolution at spatial size $H \times W$ sums gradients over
+$H W$ locations ($63\times63 = 3{,}969$ in \code{Conv2d\_1a} against $2\times2 = 4$ in \code{Mixed\_7}), a $992\times$
+factor. Uniform $\lamhid$ therefore left 91\,\% of $K$ (50,801 weights) in the stem and \code{Mixed\_5} while pushing
+\code{Mixed\_7} to the brink of disconnection.
+\item \textbf{Non-zero BatchNorm constants and head folding.} In run~3, 741 all-zero conv filters still emitted a
+positive constant $\operatorname{ReLU}(\beta_c - \gamma_c\mu_c/\sqrt{\sigma_c^2+\epsilon}) > 0$, which zero-padded
+convolutions turn into border artefacts, and \code{head.5} kept 346 weights reading 336 constant units of
+\code{head.3}.
+\end{itemize}
+
+\subsection{Final two-stage method}
+We start from \code{base\_model.pt}, keep \code{model.py} unchanged, and run two stages in \code{training.py}:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{Stage 1: resolution- and BatchNorm-aware SVM shrink (10 epochs).} Hinge loss on \code{head[-1]} with SGD
+(Nesterov momentum 0.9, batch 128, random horizontal flips, fp16 autocast, cosine decay from $\eta = 0.01$ to a
+positive floor $\eta_{\min} = 5\cdot10^{-4}$ so the shrink remains active in epoch~10). After every step:
+(i) conv weights are soft-thresholded with $\lambda_l = \lamhid\max(1, H_l W_l / 169)^{0.25}$ ($\lamhid =
+5\cdot10^{-3}$, up to $2.2\times$ stronger on the stem; $\lamhead = 10^{-4}$ on \code{head[-1]});
+(ii) BatchNorm gains $\gamma_c$ are soft-thresholded with $\lambda_{\mathrm{bn}} = 10^{-3}$ to break scale invariance;
+(iii) masks are applied, Nesterov \code{momentum\_buffer} entries are zeroed wherever $w = 0$, and any filter whose
+weights or $\gamma_c$ are all zero has $\gamma_c \leftarrow 0$ and $\beta_c \leftarrow \min(\beta_c, 0)$ so it outputs
+exact $0$. Exact zeros are frozen at the end of every epoch, followed by \code{cascade\_and\_fold}.
+\item \textbf{Exact \code{cascade\_and\_fold} (Section B.7).} Iterated to a fixed point: a forward pass tracks which
+channels are identically zero or spatially constant, zeroes downstream filter slices reading zero channels, folds
+spatially constant channels into \code{bn.running\_mean} across unpadded $1\times1$ convolutions and into linear biases
+across \code{AdaptiveAvgPool2d(1)} and \code{head.0} $\to$ \code{head.3} $\to$ \code{head.5}; then a backward pass on a
+positive surrogate graph (\code{max\_pool2d} replaced by \code{avg\_pool2d}) zeroes every filter and hidden unit with
+no live path to the output. On real CelebA images this changes logits by $< 3\cdot10^{-7}$ (float32 rounding).
+\item \textbf{Stage 2: progressive dust-snapping, distillation fine-tuning and BN recalibration (7 stages $\times$ 3
+epochs).} At startup we cache \code{base\_model.pt}'s logits $f_T$ on \code{train.npz} (unflipped and flipped; 0.04\,h).
+Stage~2 steps through targets $K \in \{16{,}000, 10{,}000, 6{,}500, 4{,}500, 3{,}200, 2{,}300, 1{,}700\}$: at each
+stage it snaps the globally smallest BatchNorm-scaled weights $|w|\cdot|\gamma|/\sqrt{\mathrm{var}+\epsilon}$ to zero
+(protecting up to 8 weights per block so no block is severed), runs \code{cascade\_and\_fold}, and fine-tunes only the
+surviving weights for 3 epochs \emph{without} hidden weight shrink ($\eta$: $0.003 \to 0$). Because $>96\,\%$ of
+training images lie outside the margin ($y f(x) > 1$) and give zero hinge gradient, Stage~2 blends half hinge loss with
+half teacher distillation from $f_T$ (binary KL at $T = 2$ plus smooth-$L_1$ on clamped logits), then refreshes
+BatchNorm running statistics in float32 over 80 training batches (keeping the recalibrated stats only if validation
+accuracy does not drop).
+\item \textbf{Selection.} After every epoch and BN recalibration, the public test set is scored as
+\code{check\_part\_c.py} does, and the sparsest model with $A \ge 97.6\,\%$ ($6\sigma$ above the 97\,\% gate) is saved.
+\end{itemize}
+
+\subsection{How we got there}
+All six runs are full Kaggle T4 runs of \code{training.py} (Figure~\ref{fig:c-search}, Table~\ref{tab:c-runs}):
+\begin{enumerate}\setlength{\itemsep}{0pt}
+\item \textbf{Gradual magnitude pruning, 2 epochs/stage.} Hinge loss + head shrink, 24 cubic-schedule stages to 99.7\,\%
+zeros, BatchNorm-scaled global ranking with a $0.2\times$ layer-density floor. Kept: $K = 462{,}761$ at 97.58\,\%
+(stage 18); collapsed to one class (57.4\,\%) at stage 22 ($K = 89{,}267$).
+\item \textbf{Plain SVM-head shrink (Section B.7), $\boldsymbol{\lamhid = 5\cdot10^{-4}}$} (10 epochs). $K$ fell from
+24.4M to 6.07M at 98.89\,\% and stalled as the cosine learning rate decayed: $\lamhid$ was too small.
+\item \textbf{Plain SVM-head shrink, $\boldsymbol{\lamhid = 5\cdot10^{-3}}$} (10 epochs). Dropped to 92.05\,\% at
+epoch~1 ($K = 1.77$M), then recovered to 98.08\,\% at $K = 55{,}609$---$8.3\times$ smaller than run~1, motivating our
+weight-dust and BatchNorm diagnosis above.
+\item \textbf{Magnitude pruning, 5 epochs/stage} (4 fine-tune epochs). \cPruneFive{} Slower pruning went $2.4\times$
+further than run~1 ($189{,}767$), but still collapsed at stage 23 ($76{,}634$) and took 4.24\,h.
+\item \textbf{Two-stage resolution/BN shrink + cascade + snap/KD (final).} Stage~1 reached $K = 23{,}429$ at 97.16\,\%
+(already $2.4\times$ smaller than run~3). Stage~2 then climbed \emph{above} run~3's accuracy while cutting $K$ by
+another $15\times$: 98.24\,\% at $K = 9{,}962$, \textbf{98.31\,\% at $\boldsymbol{K = 4{,}465}$}, 98.15\,\% at
+$3{,}051$, 97.90\,\% at $2{,}223$, and \textbf{97.77\,\% at $\boldsymbol{K = 1{,}564}$} (\code{snap7.bn}).
+\item \textbf{Harsher shrink ($\boldsymbol{\lamhid = 7\cdot10^{-3}, p = 0.35, \lambda_{\mathrm{bn}} = 1.5\cdot10^{-3}}$)}
+(negative result). Stage~1 pushed $K$ to 10,198 at epoch~10, but accuracy was still 94.60\,\% ($< 97.1\,\%$). An
+unguarded fallback reloaded the last saved model---\code{dense} (24.4M)---and snapped directly to $K = 7{,}500$ in one
+shot, severing an entire block so \code{cascade\_and\_fold} collapsed $K \to 0$ (57.4\,\%). We added a
+\code{best["stage"] != "dense"} guard in \code{training.py}; it also confirms that one-shot $99.97\,\%$ pruning fails
+without gradual shrink first.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering\small
+\caption{The six Kaggle T4 runs: the model each run saves (sparsest checkpoint above the selection floor; 97.5\,\% in
+runs 1--4, 97.6\,\% in runs 5--6) and total T4 wall-clock time.}
+\label{tab:c-runs}
+\input{generated/t_c_runs}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/c_search.pdf}
+\caption{The Part~(c) search: public-test accuracy against non-zero weights $K$ (decreasing to the right, log scale).
+Runs 1 and 4 collapse below the axis near $K \approx 8\cdot10^4$; plain shrink (run~3) stalls at $55{,}609$; the
+two-stage method (run~5, blue) reaches 98.31\,\% at $K = 4{,}465$ and 97.77\,\% at $K = 1{,}564$.}
+\label{fig:c-search}
+\end{figure}
+
+Every run uses \code{python training.py <dataset> /kaggle/working ['<overrides>']}:
+\begin{itemize}\setlength{\itemsep}{0pt}\footnotesize\raggedright
+\item[] run 1: \code{\{"lam\_hidden": 0, "res\_power": 0, "lam\_bn": 0, "hinge\_epochs": 1, "snap\_targets": [], "stages": 24, "epochs\_per\_stage": 2, "finetune\_epochs": 2, "target\_acc": 0.975\}}
+\item[] run 2: \code{\{"lam\_hidden": 5e-4, "lr\_min": 0, "res\_power": 0, "lam\_bn": 0, "snap\_targets": [], "target\_acc": 0.975\}}
+\item[] run 3: \code{\{"lam\_hidden": 5e-3, "lr\_min": 0, "res\_power": 0, "lam\_bn": 0, "snap\_targets": [], "target\_acc": 0.975\}}
+\item[] run 4: \code{\{"lam\_hidden": 0, "res\_power": 0, "lam\_bn": 0, "hinge\_epochs": 1, "snap\_targets": [], "stages": 24, "epochs\_per\_stage": 5, "finetune\_epochs": 4, "target\_acc": 0.975\}}
+\item[] run 5 (final): none (the defaults of \code{training.py})
+\item[] run 6: \code{\{"lam\_hidden": 7e-3, "res\_power": 0.35, "lam\_bn": 1.5e-3, "snap\_targets": [12000, 7500, 5000, 3400, 2300, 1600, 1100, 800]\}}
+\end{itemize}
+
+\subsection{Anatomy of the 1,564-weight model}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Selected Stage~1 epochs and every Stage~2 checkpoint of the final run (run~5) on \code{public\_test.npz}.}
+\label{tab:c-progress}
+\input{generated/t_c_progress}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{The final model ($K = 1{,}564$) per block: non-zero weights and conv output channels whose filters are
+entirely zero.}
+\label{tab:c-blocks}
+\input{generated/t_c_blocks}
+\end{table}
+
+Tables~\ref{tab:c-progress} and~\ref{tab:c-blocks} show the trajectory and block structure of the submitted model.
+Across the entire network, \textbf{16,737 of the 17,216 convolution output channels (97.22\,\%) are completely zero}:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{Stem and \code{Mixed\_5}:} resolution-aware shrink and BN slimming cut the stem (\code{Conv2d\_1a} to
+\code{Conv2d\_4a}) from 31,723 weights in run~3 down to \textbf{556} (only 8 of 32 channels survive in
+\code{Conv2d\_1a}), and \code{Mixed\_5b/c/d} from 19,078 down to \textbf{701}.
+\item \textbf{Deep Inception blocks:} \code{Mixed\_6a}--\code{6e} keep \textbf{243} weights out of 7.96 million
+(\code{Mixed\_6e} collapses to a single $1\times1$ branch of 6 channels, 15 weights), while \code{Mixed\_7a}--\code{7c}
+keep \textbf{49} weights out of 12.80 million---\code{Mixed\_7c} retains just \textbf{3 weights in a single output
+channel} (\code{branch\_pool.conv}) out of 6,070,272 weights and 3,264 channels.
+\item \textbf{A 15-weight scalar-shaping head:} because only 1 of the 2,048 pooled channels leaving \code{Mixed\_7c}
+varies with the image (the constants were folded into \code{head.0.bias}), \code{head.0} keeps \textbf{7} weights
+mapping that single feature into 7 ReLU units, \code{head.3} keeps \textbf{7} weights combining them into 1 unit, and
+the SVM head \code{head.5} keeps \textbf{1} weight (out of 2,621,952 dense head weights).
+\end{itemize}
+Public-test accuracy is 97.77\,\% ($0.77$ points, or $\approx 7.7$ standard errors on 19,962 images, above the 97\,\%
+private gate). Training took 1.52\,h on a Kaggle T4; all six runs in Table~\ref{tab:c-runs} used \cGpuHours\,GPU hours.
+
+\end{document}

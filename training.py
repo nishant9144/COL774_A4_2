@@ -6,18 +6,21 @@
 # model.py, base_model.pt). Writes sparse_model.pt and progress.json (history
 # for the report) to output_path. The optional JSON argument overrides CFG.
 #
-# Method (the SVM-head method of the statement), starting from base_model.pt:
-#  - hinge loss on the output unit head[-1] (the SVM head);
-#  - after every optimiser step, the 1-norm shrink (soft-thresholding) of every
-#    conv and linear weight: lam_head on the head, lam_hidden on the rest;
-#  - weights that are exactly 0 at the end of an epoch are frozen with masks,
-#    and the masks are applied after every step so momentum cannot revive them;
-#  - after every epoch the model is scored on public_test.npz and the sparsest
-#    model with accuracy >= target_acc is saved.
-# With stages > 0 the script instead does gradual magnitude pruning (cubic
-# schedule up to final_sparsity, fine-tuning after every stage). That lost to
-# the shrink in our search and is kept only to reproduce those runs.
+# Method (starting from base_model.pt):
+#  1. Shrink phase (hinge_epochs): hinge loss on head[-1] + soft-threshold
+#     shrink of every conv/linear weight after each step, with spatial-resolution
+#     scaling on conv layers, L1 slimming on BatchNorm gains gamma (to break
+#     BN scale invariance), momentum clearing on zero weights, and end-of-epoch
+#     freezing + exact zero/constant cascade & head bias folding.
+#  2. Snap + fine-tune stages (snap_targets): zero the smallest surviving
+#     BatchNorm-scaled weights to hit progressively smaller K targets, run the
+#     exact forward/backward cascade & constant folding, fine-tune only the
+#     unmasked weights without weight shrink (blending hinge loss with teacher
+#     logit distillation from base_model.pt), and recalibrate BatchNorm stats.
+# After every checkpoint, public_test.npz is scored as check_part_c.py does and
+# the sparsest model with public accuracy >= target_acc is saved atomically.
 
+import copy
 import json
 import math
 import os
@@ -28,25 +31,37 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torchvision.models.inception import BasicConv2d
 
 START = time.time()
 
 CFG = {
     "batch_size": 128,
-    "lr": 0.01,               # SGD with Nesterov momentum, cosine decay
+    "lr": 0.01,                 # Stage 1 SGD (Nesterov momentum), cosine decay to lr_min
+    "lr_min": 5e-4,             # positive floor so the shrink threshold stays active
     "momentum": 0.9,
-    "lam_head": 1e-4,         # 1-norm shrink of the SVM head
-    "lam_hidden": 5e-3,       # 1-norm shrink of all other weights
-    "hinge_epochs": 10,       # epochs of hinge loss + shrink
-    # magnitude pruning, only used when stages > 0
+    "lam_head": 1e-4,           # 1-norm margin shrink of the SVM head
+    "lam_hidden": 5e-3,         # base 1-norm shrink of hidden conv/linear weights
+    "res_power": 0.25,          # scale conv shrink by max(1, H*W / 169) ** res_power
+    "lam_bn": 1e-3,             # 1-norm shrink of BatchNorm gamma (channel slimming)
+    "hinge_epochs": 10,
+    # Stage 2: snap dust -> cascade & fold -> unpenalized (hinge + KD) fine-tuning
+    "snap_targets": [16000, 10000, 6500, 4500, 3200, 2300, 1700],
+    "snap_epochs": 3,
+    "snap_lr": 3e-3,
+    "block_min": 8,             # minimum weights kept per block when snapping
+    "kd_weight": 0.5,           # blend of teacher logit distillation during Stage 2
+    "kd_temp": 2.0,
+    "bn_recal_batches": 80,     # batches of train.npz to refresh BN running stats
+    # legacy gradual magnitude pruning (only used when stages > 0)
     "stages": 0,
     "epochs_per_stage": 5,
     "final_sparsity": 0.997,
-    "layer_floor": 0.2,       # no layer below 1/5 of the average density
+    "layer_floor": 0.2,
     "finetune_epochs": 0,
-    "target_acc": 0.975,      # keep a margin above the 0.97 gate
+    "target_acc": 0.976,        # 0.6 points (~6 std. errors) above the 0.97 private gate
     "train_fraction": 1.0,
-    "budget_hours": 11.0,     # Kaggle sessions end at 12 h
+    "budget_hours": 11.0,       # Kaggle sessions end at 12 h
     "seed": 0,
 }
 
@@ -56,28 +71,54 @@ def load_npz(path):
         return f["x"], f["y"].astype(np.float32)
 
 
-def batches(x, y, bs, device, shuffle, rng=None, flip=False, fraction=1.0):
-    # uint8 NHWC images -> float NCHW in [0, 1]
+def batches(x, y, bs, device, shuffle, rng=None, flip=False, fraction=1.0, teacher=None):
+    # uint8 NHWC images -> float NCHW in [0, 1]; optionally yield paired teacher logits
     n = len(y)
-    idx = rng.permutation(n)[:int(n * fraction)] if shuffle else np.arange(n)
+    idx = rng.permutation(n)[:max(1, int(n * fraction))] if shuffle else np.arange(n)
     for s in range(0, len(idx), bs):
         j = np.sort(idx[s:s + bs]) if shuffle else idx[s:s + bs]
         xb = torch.from_numpy(x[j]).to(device, non_blocking=True)
         xb = xb.permute(0, 3, 1, 2).float().div_(255)
-        if flip:  # random horizontal flips
-            m = torch.rand(len(j), device=device) < 0.5
-            xb[m] = xb[m].flip(3)
-        yield xb, torch.from_numpy(y[j]).to(device)
+        flips = None
+        if flip:
+            flips = torch.rand(len(j), device=device) < 0.5
+            xb[flips] = xb[flips].flip(3)
+        yb = torch.from_numpy(y[j]).to(device)
+        if teacher is None:
+            yield xb, yb, None
+        else:
+            t0 = torch.from_numpy(teacher[0][j]).to(device)
+            if flips is not None:
+                t1 = torch.from_numpy(teacher[1][j]).to(device)
+                t0 = torch.where(flips, t1, t0)
+            yield xb, yb, t0
+
+
+@torch.no_grad()
+def precompute_teacher(model, x, device, bs=256):
+    """Cache base_model logits on train.npz (unflipped and horizontally flipped)."""
+    model.eval()
+    n = len(x)
+    t_orig = np.empty(n, dtype=np.float16)
+    t_flip = np.empty(n, dtype=np.float16)
+    use_amp = device == "cuda"
+    for s in range(0, n, bs):
+        xb = torch.from_numpy(x[s:s + bs]).to(device, non_blocking=True)
+        xb = xb.permute(0, 3, 1, 2).float().div_(255)
+        with torch.autocast(device, dtype=torch.float16, enabled=use_amp):
+            t_orig[s:s + bs] = model(xb).float().view(-1).cpu().numpy().astype(np.float16)
+            t_flip[s:s + bs] = model(xb.flip(3)).float().view(-1).cpu().numpy().astype(np.float16)
+    return t_orig, t_flip
 
 
 @torch.no_grad()
 def accuracy(model, x, y, device, bs=256):
-    # same as check_part_c.py: eval mode, float32, no TF32
+    # exact match to check_part_c.py: eval mode, float32, no TF32
     model.eval()
     old = torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32
     torch.backends.cudnn.allow_tf32 = torch.backends.cuda.matmul.allow_tf32 = False
     correct = 0
-    for xb, yb in batches(x, y, bs, device, shuffle=False):
+    for xb, yb, _ in batches(x, y, bs, device, shuffle=False):
         f = model(xb).float().view(-1)
         correct += int((torch.where(f >= 0, 1.0, -1.0) == yb).sum())
     torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32 = old
@@ -85,19 +126,32 @@ def accuracy(model, x, y, device, bs=256):
 
 
 def prunable(model):
-    # (name, weight, batch norm after it or None) for every conv and linear layer
+    """Return [(name, weight, bn_or_None, hw_area)] for every Conv2d and Linear."""
     bn_after = {}
     for m in model.modules():
         conv, bn = getattr(m, "conv", None), getattr(m, "bn", None)
         if isinstance(conv, nn.Conv2d) and isinstance(bn, nn.BatchNorm2d):
             bn_after[id(conv)] = bn
-    return [(name, m.weight, bn_after.get(id(m))) for name, m in model.named_modules()
-            if isinstance(m, (nn.Conv2d, nn.Linear))]
+    hw, hooks = {}, []
+    for name, m in model.named_modules():
+        if isinstance(m, (nn.Conv2d, nn.Linear)):
+            def hw_hook(mod, inp, out, n=name):
+                hw[n] = out.shape[2] * out.shape[3] if out.dim() == 4 else 1
+            hooks.append(m.register_forward_hook(hw_hook))
+    dev = next(model.parameters()).device
+    was_training = model.training
+    model.eval()
+    with torch.no_grad():
+        model(torch.zeros(1, 3, 128, 128, device=dev))
+    model.train(was_training)
+    for h in hooks:
+        h.remove()
+    return [(name, m.weight, bn_after.get(id(m)), hw[name])
+            for name, m in model.named_modules() if isinstance(m, (nn.Conv2d, nn.Linear))]
 
 
 def magnitude(w, bn):
-    # |w|, scaled by gamma / sqrt(var + eps) of the batch norm after a conv,
-    # so that weights of different layers can be compared
+    # |w| scaled by |gamma| / sqrt(var + eps) of the following BatchNorm
     if bn is None:
         return w.detach().abs()
     g = (bn.weight / torch.sqrt(bn.running_var + bn.eps)).detach().abs()
@@ -105,20 +159,245 @@ def magnitude(w, bn):
 
 
 @torch.no_grad()
+def shrink(t, c):
+    t.copy_(torch.sign(t) * torch.clamp(t.abs() - c, min=0))
+
+
+@torch.no_grad()
+def apply_masks(params, masks, opt=None):
+    for n, w, bn, _ in params:
+        m = masks[n]
+        w.mul_(m)
+        if opt is not None:
+            st = opt.state.get(w)
+            if st and "momentum_buffer" in st:
+                st["momentum_buffer"].mul_(w != 0)
+        if bn is not None:
+            dead_ch = ~m.flatten(1).any(1)
+            if dead_ch.any():
+                bn.weight[dead_ch] = 0.0
+                bn.bias[dead_ch] = torch.clamp(bn.bias[dead_ch], max=0.0)
+
+
+@torch.no_grad()
+def freeze_zeros(params, masks):
+    for n, w, bn, _ in params:
+        masks[n] &= w != 0
+        if bn is not None:
+            dead_bn = bn.weight == 0
+            if dead_bn.any():
+                w[dead_bn] = 0.0
+                masks[n][dead_bn] = False
+                bn.bias[dead_bn] = torch.clamp(bn.bias[dead_bn], max=0.0)
+
+
+def cascade_and_fold(model, masks):
+    """Exact forward zero/constant folding + backward dead-channel cascade.
+    Preserves model(x) in eval mode while zeroing and freezing redundant weights."""
+    model.eval()
+    dev = next(model.parameters()).device
+    while True:
+        before = sum(int((m.weight != 0).sum()) for m in model.modules()
+                     if isinstance(m, (nn.Conv2d, nn.Linear)))
+        hooks, var_flags = [], {}
+
+        def bconv_hook(mod, inp, out):
+            x = inp[0]
+            c_in, v_in = x[0], x[1].amax(dim=(1, 2)) > 0
+            zero_in = (~v_in) & (c_in.amin(dim=(1, 2)) == 0) & (c_in.amax(dim=(1, 2)) == 0)
+            const_u = (~v_in) & (~zero_in) & ((c_in.amax(dim=(1, 2)) - c_in.amin(dim=(1, 2))) == 0)
+            w = mod.conv.weight.data
+            if zero_in.any():
+                w[:, zero_in] = 0.0
+            if mod.conv.padding == (0, 0) and const_u.any():
+                c_vals = c_in[const_u, 0, 0].double()
+                shift = (w[:, const_u].double().sum(dim=(2, 3)) @ c_vals).to(mod.bn.running_mean.dtype)
+                mod.bn.running_mean.data.sub_(shift)
+                w[:, const_u] = 0.0
+            varying_in = v_in | ((~v_in) & (~zero_in) & (mod.conv.padding != (0, 0)))
+            has_var = ((w[:, varying_in] != 0).flatten(1).any(1)) & (mod.bn.weight.data != 0)
+            var_flags[id(mod.conv)] = has_var
+            bn = mod.bn
+            c_out = torch.relu((-bn.running_mean.data.double() / torch.sqrt(bn.running_var.data.double() + bn.eps))
+                               * bn.weight.data.double() + bn.bias.data.double()).float()
+            y = torch.zeros_like(out)
+            y[0] = c_out.view(-1, 1, 1)
+            y[1, has_var] = 1.0
+            y[0, has_var] = 0.0
+            return y
+
+        lin_idx = [0]
+
+        def lin_hook(mod, inp, out):
+            has_relu = lin_idx[0] < 2
+            lin_idx[0] += 1
+            x = inp[0]
+            c_in, v_in = x[0], x[1] > 0
+            zero_in = (~v_in) & (c_in == 0)
+            const_in = (~v_in) & (~zero_in)
+            w = mod.weight.data
+            if zero_in.any():
+                w[:, zero_in] = 0.0
+            if const_in.any():
+                mod.bias.data.add_((w[:, const_in].double() @ c_in[const_in].double()).to(mod.bias.dtype))
+                w[:, const_in] = 0.0
+            has_var = (w[:, v_in] != 0).any(1)
+            var_flags[id(mod)] = has_var
+            c_out = torch.relu(mod.bias.data) if has_relu else mod.bias.data
+            y = torch.zeros_like(out)
+            y[0] = c_out
+            y[1, has_var] = 1.0
+            y[0, has_var] = 0.0
+            return y
+
+        for mod in model.modules():
+            if isinstance(mod, BasicConv2d):
+                hooks.append(mod.register_forward_hook(bconv_hook))
+            elif isinstance(mod, nn.Linear):
+                hooks.append(mod.register_forward_hook(lin_hook))
+        with torch.no_grad():
+            x0 = torch.zeros((2, 3, 128, 128), dtype=torch.float32, device=dev)
+            x0[1] = 1.0
+            _ = model.head(model.pool(model.features(x0)).flatten(1))
+        for h in hooks:
+            h.remove()
+
+        sur = copy.deepcopy(model).double().eval()
+        orig_mp = F.max_pool2d
+        F.max_pool2d = lambda t, kernel_size, stride=None, padding=0, **kw: F.avg_pool2d(t, kernel_size, stride, padding)
+        for name, ch in list(sur.features.named_children()):
+            if isinstance(ch, nn.MaxPool2d):
+                setattr(sur.features, name, nn.AvgPool2d(ch.kernel_size, ch.stride, ch.padding))
+        outs, orig_to_sur = {}, {}
+        with torch.no_grad():
+            for (n, mo), (_, ms) in zip(model.named_modules(), sur.named_modules()):
+                if isinstance(mo, BasicConv2d):
+                    ms.conv.weight.copy_((mo.conv.weight != 0).double())
+                    ms.bn.running_mean.zero_()
+                    ms.bn.running_var.fill_(1.0 - ms.bn.eps)
+                    ms.bn.bias.zero_()
+                    ms.bn.weight.copy_(var_flags[id(mo.conv)].double())
+                    orig_to_sur[n + ".conv"] = (mo.conv, ms.conv)
+                elif isinstance(mo, nn.Linear):
+                    ms.weight.copy_((mo.weight != 0).double())
+                    ms.bias.zero_()
+                    orig_to_sur[n] = (mo, ms)
+        for i in (1, 4):
+            sur.head[i] = nn.Identity()
+        for key, (_, ms) in orig_to_sur.items():
+            def reg_hook(k):
+                def hk(mod, inp, out):
+                    out.retain_grad()
+                    outs[k] = out
+                return hk
+            ms.register_forward_hook(reg_hook(key))
+        try:
+            xb = torch.ones((1, 3, 128, 128), dtype=torch.float64, device=dev)
+            sur.head(sur.pool(sur.features(xb)).flatten(1)).sum().backward()
+        finally:
+            F.max_pool2d = orig_mp
+
+        with torch.no_grad():
+            for key, (mo, _) in orig_to_sur.items():
+                g = outs[key].grad
+                alive = (g.abs().sum(dim=(0, 2, 3)) > 0) if g.dim() == 4 else (g.abs().sum(dim=0) > 0)
+                mo.weight.data[~alive] = 0.0
+            for n, mo in model.named_modules():
+                if n in masks:
+                    masks[n] &= mo.weight != 0
+                if isinstance(mo, BasicConv2d):
+                    dead_ch = ~(mo.conv.weight != 0).flatten(1).any(1)
+                    if dead_ch.any():
+                        mo.bn.weight.data[dead_ch] = 0.0
+                        mo.bn.bias.data[dead_ch] = torch.clamp(mo.bn.bias.data[dead_ch], max=0.0)
+        after = sum(int((m.weight != 0).sum()) for m in model.modules()
+                    if isinstance(m, (nn.Conv2d, nn.Linear)))
+        if after == before:
+            return after
+
+
+@torch.no_grad()
+def snap_to_k(params, masks, target_k, block_min):
+    """Zero and freeze the globally smallest |w|_eff so at most target_k weights
+    remain non-zero, while keeping up to block_min weights in every block."""
+    cur_k = sum(int((w != 0).sum()) for _, w, _, _ in params)
+    if cur_k <= target_k:
+        return
+    mags = {}
+    blocks = {}
+    for n, w, bn, _ in params:
+        m = torch.where(masks[n] & (w != 0), magnitude(w, bn).float(), torch.zeros_like(w, dtype=torch.float32))
+        mags[n] = m
+        blk = ".".join(n.split(".")[:2])
+        blocks.setdefault(blk, []).append(n)
+
+    protected = {n: torch.zeros_like(masks[n], dtype=torch.bool) for n, _, _, _ in params}
+    prot_count = 0
+    for blk, names in blocks.items():
+        flat = torch.cat([mags[n].flatten() for n in names])
+        pos = int((flat > 0).sum())
+        keep_b = min(block_min, pos)
+        if keep_b > 0:
+            thr_b = torch.topk(flat, keep_b).values[-1].item()
+            rem = keep_b
+            for n in names:
+                sel = (mags[n] >= thr_b) & (mags[n] > 0)
+                if int(sel.sum()) > rem:
+                    idx = torch.nonzero(sel.flatten(), as_tuple=False).squeeze(1)[:rem]
+                    sel = torch.zeros_like(sel.flatten())
+                    sel[idx] = True
+                    sel = sel.view_as(mags[n])
+                protected[n] = sel
+                rem -= int(sel.sum())
+                prot_count += int(sel.sum())
+
+    extra = max(0, target_k - prot_count)
+    rem_scores = torch.cat([mags[n][(~protected[n]) & (mags[n] > 0)].flatten() for n, _, _, _ in params])
+    if extra == 0 or rem_scores.numel() == 0:
+        keep_extra = {n: torch.zeros_like(masks[n], dtype=torch.bool) for n, _, _, _ in params}
+    elif extra >= rem_scores.numel():
+        keep_extra = {n: (~protected[n]) & (mags[n] > 0) for n, _, _, _ in params}
+    else:
+        thr = torch.topk(rem_scores.cpu(), extra).values[-1].item()
+        left = extra
+        keep_extra = {}
+        for n, _, _, _ in params:
+            cand = (~protected[n]) & (mags[n] > thr)
+            keep_extra[n] = cand
+            left -= int(cand.sum())
+        if left > 0:
+            for n, _, _, _ in params:
+                ties = (~protected[n]) & (~keep_extra[n]) & (mags[n] == thr)
+                if ties.any() and left > 0:
+                    idx = torch.nonzero(ties.flatten(), as_tuple=False).squeeze(1)[:left]
+                    add = torch.zeros_like(ties.flatten())
+                    add[idx] = True
+                    keep_extra[n] = keep_extra[n] | add.view_as(ties)
+                    left -= len(idx)
+
+    for n, w, bn, _ in params:
+        keep = protected[n] | keep_extra[n]
+        masks[n] &= keep
+        w.mul_(masks[n])
+        if bn is not None:
+            dead_ch = ~masks[n].flatten(1).any(1)
+            if dead_ch.any():
+                bn.weight[dead_ch] = 0.0
+                bn.bias[dead_ch] = torch.clamp(bn.bias[dead_ch], max=0.0)
+
+
+@torch.no_grad()
 def prune_to(params, masks, sparsity, floor):
-    """Zero and freeze the globally smallest weights until `sparsity` of them
-    are zero. Every layer keeps at least floor * (1 - sparsity) of its weights,
-    otherwise small layers (like the head) can be emptied completely, which
-    cuts the network."""
-    total = sum(w.numel() for _, w, _ in params)
+    # legacy cubic magnitude pruning for stages > 0
+    total = sum(w.numel() for _, w, _, _ in params)
     k = int(total * sparsity)
     if k <= 0:
         return
     mags = [torch.where(masks[n].bool(), magnitude(w, bn), torch.zeros_like(w))
-            for n, w, bn in params]
+            for n, w, bn, _ in params]
     flat = torch.cat([m.flatten().float() for m in mags])
     thresh = torch.kthvalue(flat.cpu(), k).values.item()
-    for (n, w, _), m in zip(params, mags):
+    for (n, w, _, _), m in zip(params, mags):
         keep = m > thresh
         least = math.ceil(floor * (1 - sparsity) * w.numel())
         if int(keep.sum()) < least:
@@ -128,50 +407,89 @@ def prune_to(params, masks, sparsity, floor):
 
 
 @torch.no_grad()
-def apply_masks(params, masks):
-    for n, w, _ in params:
-        w.mul_(masks[n])
-
-
-@torch.no_grad()
-def freeze_zeros(params, masks):
-    for n, w, _ in params:
-        masks[n] &= w != 0
-
-
-@torch.no_grad()
-def shrink(w, c):
-    w.copy_(torch.sign(w) * torch.clamp(w.abs() - c, min=0))
+def recalibrate_bn(model, params, masks, data, cfg, device, rng):
+    """Refresh BatchNorm running mean/var on training batches with exact sparse weights."""
+    n_batches = cfg.get("bn_recal_batches", 0)
+    if n_batches <= 0:
+        return
+    x, y = data
+    bns = [m for m in model.modules() if isinstance(m, nn.BatchNorm2d)]
+    saved_mom = [b.momentum for b in bns]
+    for b in bns:
+        b.reset_running_stats()
+        b.momentum = None  # cumulative moving average
+    model.train()
+    seen = 0
+    for xb, _, _ in batches(x, y, cfg["batch_size"], device, True, rng, flip=True):
+        _ = model(xb)
+        seen += 1
+        if seen >= n_batches:
+            break
+    for b, mom in zip(bns, saved_mom):
+        b.momentum = mom
+    apply_masks(params, masks)
+    model.eval()
 
 
 def count_nonzero(params):
-    return int(sum(int((w != 0).sum()) for _, w, _ in params))
+    return int(sum(int((w != 0).sum()) for _, w, _, _ in params))
 
 
-def train_epoch(model, head, params, masks, opt, sched, scaler, data, cfg, device, rng, deadline):
-    """One epoch with the hinge loss. After every step: shrink, then masks.
-    Returns False when the time is up."""
+def distill_loss(f, f_teacher, yb, kd_w, temp):
+    hinge = F.relu(1 - yb * f).mean()
+    if kd_w <= 0 or f_teacher is None:
+        return hinge
+    ft = f_teacher.float()
+    # Soft binary KL + logit Huber alignment so both probabilities and margins match
+    p_t = torch.sigmoid(ft / temp)
+    kl = F.binary_cross_entropy_with_logits(f / temp, p_t, reduction="mean") * (temp * temp)
+    reg = F.smooth_l1_loss(f, ft.clamp(-6.0, 6.0))
+    return (1.0 - kd_w) * hinge + kd_w * (0.5 * kl + 0.5 * reg)
+
+
+def train_epoch(model, head, params, masks, opt, sched, scaler, data, cfg, device, rng,
+                deadline, shrink_on=True, teacher=None):
     x, y = data
     model.train()
-    for xb, yb in batches(x, y, cfg["batch_size"], device, True, rng, flip=True,
-                          fraction=cfg["train_fraction"]):
+    res_p = cfg.get("res_power", 0.0)
+    lam_bn = cfg.get("lam_bn", 0.0) if shrink_on else 0.0
+    kd_w = 0.0 if shrink_on else cfg.get("kd_weight", 0.0)
+    kd_t = cfg.get("kd_temp", 2.0)
+
+    layer_lam = []
+    for n, w, bn, hw in params:
+        if not shrink_on:
+            lam = cfg["lam_head"] if w is head.weight else 0.0
+        elif w is head.weight:
+            lam = cfg["lam_head"]
+        else:
+            scale = (max(1.0, hw / 169.0) ** res_p) if (w.dim() == 4 and res_p > 0) else 1.0
+            lam = cfg["lam_hidden"] * scale
+        layer_lam.append((n, w, bn, lam))
+
+    for xb, yb, tb in batches(x, y, cfg["batch_size"], device, True, rng, flip=True,
+                              fraction=cfg["train_fraction"], teacher=teacher):
         if time.time() > deadline:
             return False
         with torch.autocast(device, dtype=torch.float16, enabled=device == "cuda"):
             f = model(xb).float().view(-1)
-        loss = F.relu(1 - yb * f).mean()  # hinge loss
+        loss = distill_loss(f, tb, yb, kd_w, kd_t)
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()
         scaler.step(opt)
         scaler.update()
         lr = opt.param_groups[0]["lr"]
         sched.step()
-        for _, w, _ in params:
-            lam = cfg["lam_head"] if w is head.weight else cfg["lam_hidden"]
+        for _, w, bn, lam in layer_lam:
             if lam > 0:
                 shrink(w, lr * lam)
-        apply_masks(params, masks)
+            if lam_bn > 0 and bn is not None:
+                shrink(bn.weight, lr * lam_bn)
+        apply_masks(params, masks, opt=opt)
+
     freeze_zeros(params, masks)
+    if shrink_on:
+        cascade_and_fold(model, masks)
     return True
 
 
@@ -197,21 +515,28 @@ def main(input_path, out_dir, cfg):
     model = model.to(device)
     head = model.head[-1]
     params = prunable(model)
-    # the head is only shrunk, never magnitude-pruned, so the output unit always survives
     hidden = [p for p in params if p[1] is not head.weight]
-    masks = {n: (w != 0) for n, w, _ in params}
-    total = sum(w.numel() for _, w, _ in params)
+    masks = {n: (w != 0) for n, w, _, _ in params}
+    total = sum(w.numel() for _, w, _, _ in params)
 
     train = load_npz(os.path.join(input_path, "train.npz"))
     xv, yv = load_npz(os.path.join(input_path, "public_test.npz"))
+    teacher = None
+    if cfg.get("snap_targets") and cfg.get("kd_weight", 0.0) > 0:
+        teacher = precompute_teacher(model, train[0], device)
+        print(f"teacher      cached {len(train[1]):,} pairs  {(time.time() - START) / 3600:.2f} h",
+              flush=True)
+
     scaler = torch.amp.GradScaler(device, enabled=device == "cuda")
-    steps_per_epoch = math.ceil(len(train[1]) * cfg["train_fraction"] / cfg["batch_size"])
+    steps_per_epoch = max(1, math.ceil(len(train[1]) * cfg["train_fraction"] / cfg["batch_size"]))
 
     history = []
     best = {"K": None}
+    best_state = None
     out_file = os.path.join(out_dir, "sparse_model.pt")
 
     def checkpoint(label, sparsity):
+        nonlocal best_state
         acc = accuracy(model, xv, yv, device)
         K = count_nonzero(params)
         hours = (time.time() - START) / 3600
@@ -220,34 +545,68 @@ def main(input_path, out_dir, cfg):
         print(f"{label:12s} acc {acc:.4f}  K {K:>10,}  {hours:.2f} h", flush=True)
         if acc >= cfg["target_acc"] and (best["K"] is None or (K, -acc) < (best["K"], -best["acc"])):
             best.update(K=K, acc=acc, stage=label)
+            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
             save(model, out_file)
         with open(os.path.join(out_dir, "progress.json"), "w") as f:
             json.dump({"cfg": cfg, "total_weights": total, "best": best, "history": history}, f,
                       indent=1)
 
-    def run_epochs(label, n, lr, sparsity):
-        # n epochs with a fresh optimizer and one cosine schedule
+    def run_epochs(label, n, lr, lr_min, sparsity, shrink_on=True, use_teacher=False):
+        if n <= 0:
+            return True
         opt = torch.optim.SGD(model.parameters(), lr=lr, momentum=cfg["momentum"], nesterov=True)
-        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, n * steps_per_epoch))
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+            opt, T_max=max(1, n * steps_per_epoch), eta_min=lr_min)
         for e in range(1, n + 1):
             if not train_epoch(model, head, params, masks, opt, sched, scaler, train, cfg, device,
-                               rng, deadline):
+                               rng, deadline, shrink_on=shrink_on,
+                               teacher=teacher if use_teacher else None):
                 return False
             checkpoint(f"{label}.{e}", sparsity)
         return True
 
-    checkpoint("dense", 0.0)  # the base model passes the gate, so there is always a file
-    if not run_epochs("hinge", cfg["hinge_epochs"], cfg["lr"], 0.0):
+    checkpoint("dense", 0.0)
+    if not run_epochs("hinge", cfg["hinge_epochs"], cfg["lr"], cfg.get("lr_min", 0.0), 0.0,
+                      shrink_on=True, use_teacher=False):
         return
 
+    # Stage 2: progressive dust-snapping + exact cascade/fold + unpenalized KD fine-tuning
+    for idx, target_k in enumerate(cfg.get("snap_targets") or (), 1):
+        if count_nonzero(params) <= target_k:
+            continue
+        if (best_state is not None and best.get("stage") != "dense"
+                and history[-1]["public_acc"] < cfg["target_acc"] - 0.005):
+            model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
+            for n, w, _, _ in params:
+                masks[n].copy_(w != 0)
+        snap_to_k(hidden, masks, max(1, target_k - int((head.weight != 0).sum())), cfg["block_min"])
+        cascade_and_fold(model, masks)
+        if not run_epochs(f"snap{idx}", cfg["snap_epochs"], cfg["snap_lr"], 0.0,
+                          1.0 - count_nonzero(params) / total, shrink_on=False, use_teacher=True):
+            return
+        pre_bn_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        pre_bn_acc = history[-1]["public_acc"]
+        recalibrate_bn(model, params, masks, train, cfg, device, rng)
+        cascade_and_fold(model, masks)
+        checkpoint(f"snap{idx}.bn", 1.0 - count_nonzero(params) / total)
+        if history[-1]["public_acc"] < pre_bn_acc:
+            model.load_state_dict({k: v.to(device) for k, v in pre_bn_state.items()})
+            for n, w, _, _ in params:
+                masks[n].copy_(w != 0)
+        if max(pre_bn_acc, history[-1]["public_acc"]) < cfg["target_acc"] - 0.025:
+            break
+
+    # Legacy gradual magnitude pruning mode (used only when stages > 0)
     for t in range(1, cfg["stages"] + 1):
         sparsity = cfg["final_sparsity"] * (1 - (1 - t / cfg["stages"]) ** 3)
         prune_to(hidden, masks, sparsity, cfg["layer_floor"])
-        if not run_epochs(f"stage{t}", cfg["epochs_per_stage"], cfg["lr"], sparsity):
+        if not run_epochs(f"stage{t}", cfg["epochs_per_stage"], cfg["lr"], 0.0, sparsity,
+                          shrink_on=True, use_teacher=False):
             break
         if history[-1]["public_acc"] < cfg["target_acc"] - 0.02:
-            break  # pruned too far, stop here and fine-tune
-    run_epochs("finetune", cfg["finetune_epochs"], cfg["lr"] / 3, history[-1]["target_sparsity"])
+            break
+    run_epochs("finetune", cfg["finetune_epochs"], cfg["lr"] / 3, 0.0,
+               history[-1]["target_sparsity"], shrink_on=False, use_teacher=False)
 
 
 if __name__ == "__main__":

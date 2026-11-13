@@ -2,7 +2,7 @@
 
     python report/make_figures.py
 
-Writes report/figures/*.svg. Part (c) figures are made only once
+Writes report/figures/*.pdf (included by report.tex). Part (c) figures are made only once
 report/results/c/progress.json exists (copied from the Kaggle run).
 """
 
@@ -29,7 +29,7 @@ plt.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "grid.color": GRID,
     "grid.linewidth": 0.6, "lines.linewidth": 1.6, "lines.markersize": 4.5, "legend.frameon": True,
     "legend.framealpha": 1.0, "legend.edgecolor": "none", "legend.fancybox": False,
-    "svg.fonttype": "path", "figure.dpi": 150, "axes.titlelocation": "left",
+    "pdf.fonttype": 42, "figure.dpi": 150, "axes.titlelocation": "left",
 })
 
 
@@ -110,7 +110,7 @@ def fig_a_training():
         ax.set_xlim(0.5, len(ep) + 0.5)
         if i >= 3:
             ax.set_xlabel("epoch")
-    save(fig, "a_training.svg")
+    save(fig, "a_training.pdf")
 
 
 def fig_a_logistic():
@@ -128,7 +128,7 @@ def fig_a_logistic():
     ax.set_xlabel("epoch")
     ax.set_ylabel("public-test accuracy, %")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
-    save(fig, "a_logistic.svg")
+    save(fig, "a_logistic.pdf")
 
 
 SWEEPS = [  # (axis label, run names in order, tick labels, index of the example's value)
@@ -172,7 +172,7 @@ def fig_a_sweeps():
                 ax.set_xlabel(title)
             if col == 0:
                 ax.set_ylabel(ylab)
-    save(fig, "a_sweeps.svg")
+    save(fig, "a_sweeps.pdf")
 
 
 # ----------------------------------------------------------------------------
@@ -205,7 +205,7 @@ def fig_b_search():
     ax.set_xlabel("non-zero weights $K$")
     ax.set_ylabel("validation mistakes $M$")
     ax.legend(loc="upper right")
-    save(fig, "b_search.svg")
+    save(fig, "b_search.pdf")
 
 
 def fig_b_trajectory():
@@ -226,7 +226,7 @@ def fig_b_trajectory():
     ax.set_xticks(ep[::3], [str(traj[i]["epoch"]) for i in ep[::3]])
     ax.set_xlabel("evaluation (labelled with the epoch count); dotted lines: greedy pruning")
     ax.legend(loc="upper right")
-    save(fig, "b_trajectory.svg")
+    save(fig, "b_trajectory.pdf")
 
 
 def fig_b_network():
@@ -269,35 +269,37 @@ def fig_b_network():
     ax.set_title("(b) public test points and mistakes per value of s")
     ax.set_xlabel("s")
     ax.legend(loc="upper left")
-    save(fig, "b_network.svg")
+    save(fig, "b_network.pdf")
 
 
 # ----------------------------------------------------------------------------
 # part (c)
 
-C_RUNS = [("prune2_progress.json", "1. magnitude pruning, 2 epochs per stage", MUTED),
-          ("shrink5e-4_progress.json", r"2. shrink, $\lambda_{hidden} = 5\cdot10^{-4}$", ORANGE),
-          ("shrink5e-3_progress.json", r"3. shrink, $\lambda_{hidden} = 5\cdot10^{-3}$ (final)", BLUE),
-          ("prune5_progress.json", "4. magnitude pruning, 5 epochs per stage", AQUA)]
+C_RUNS = [("prune2_progress.json", "1. pruning, 2 ep/stage", MUTED, "-"),
+          ("shrink5e-4_progress.json", r"2. plain shrink, $\lambda_{hid}=5\cdot10^{-4}$", YELLOW, "-"),
+          ("shrink5e-3_progress.json", r"3. plain shrink, $\lambda_{hid}=5\cdot10^{-3}$", ORANGE, "-"),
+          ("prune5_progress.json", "4. pruning, 5 ep/stage", AQUA, "-"),
+          ("v2_progress.json", "5. res/BN shrink + cascade + snap/KD (final)", BLUE, "-"),
+          ("v2_agg_progress.json", r"6. harsher shrink ($\lambda_{hid}=7\cdot10^{-3}$)", INK2, "--")]
 
 
 def fig_c_search():
-    fig, ax = plt.subplots(figsize=(7.0, 3.5), constrained_layout=True)
-    for name, label, color in C_RUNS:
+    fig, ax = plt.subplots(figsize=(7.0, 3.6), constrained_layout=True)
+    for name, label, color, ls in C_RUNS:
         if not os.path.exists(os.path.join(RES, "c", name)):
             continue
-        hist = load(f"c/{name}")["history"]
-        ax.plot([h["K"] for h in hist], [100 * h["public_acc"] for h in hist], color=color, marker="o",
-                ms=2.5, lw=1.1, label=label)
-    ax.set_ylim(91.5, 99.3)  # the collapses of runs 1 and 4 are below the axis
+        hist = [h for h in load(f"c/{name}")["history"] if h["K"] > 0]
+        ax.plot([h["K"] for h in hist], [100 * h["public_acc"] for h in hist], color=color, ls=ls,
+                marker="o", ms=2.4, lw=1.15, label=label)
+    ax.set_ylim(91.5, 99.3)  # collapses and early harsh-shrink dips below 91.5 % are off-axis
     ax.axhline(97.0, color=INK2, lw=0.9, ls="--", zorder=1.8, label="gate, 97 %")
-    ax.axhline(97.5, color=INK2, lw=0.9, ls=":", zorder=1.8, label="kept only above 97.5 %")
+    ax.axhline(97.6, color=INK2, lw=0.9, ls=":", zorder=1.8, label="selection floor, 97.6 %")
     fig.legend(loc="outside lower center", ncol=3)
     ax.set_xscale("log")
     ax.invert_xaxis()
     ax.set_xlabel("non-zero weights $K$ (decreasing to the right)")
     ax.set_ylabel("public-test accuracy, %")
-    save(fig, "c_search.svg")
+    save(fig, "c_search.pdf")
 
 
 if __name__ == "__main__":

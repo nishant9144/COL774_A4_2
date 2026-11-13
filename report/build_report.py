@@ -1,21 +1,21 @@
-"""Build report/report.pdf: fill the tables of report/report.template.html from
-report/results/*, write report/report.html and print it with headless Chrome.
+"""Build report/report.pdf from report/report.tex.
 
-    python report/build_report.py [path to chrome]
+    python report/build_report.py
 
-Run report/make_figures.py first. Every number in a table comes from the
-result files; numbers quoted in the text were checked against them by hand.
+Writes the data tables and the numbers computed from the results to
+report/generated/*.tex (read by report.tex with \\input), then compiles
+report.tex with Tectonic (conda-forge package `tectonic`). Run
+report/make_figures.py first. Every number in a table comes from the result
+files; numbers quoted in the text were checked against them by hand.
 """
 
 import json
 import os
 import shutil
 import subprocess
-import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.path.join(HERE, "results")
+RES, GEN = os.path.join(HERE, "results"), os.path.join(HERE, "generated")
 
 
 def load(path):
@@ -23,14 +23,26 @@ def load(path):
         return json.load(f)
 
 
-def table(head, rows, cls=""):
-    th = "".join(f"<th>{h}</th>" for h in head)
-    body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
-    return f'<table class="{cls}"><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table>'
+def table(cols, head, rows):
+    """A booktabs tabular; a row equal to MIDRULE draws a rule between groups."""
+    lines = [rf"\begin{{tabular}}{{{cols}}}", r"\toprule", " & ".join(head) + r" \\", r"\midrule"]
+    lines += [r"\midrule" if r is MIDRULE else " & ".join(map(str, r)) + r" \\" for r in rows]
+    return "\n".join(lines + [r"\bottomrule", r"\end{tabular}", ""])
+
+
+MIDRULE = object()
 
 
 def pct(x, d=2):
     return f"{100 * x:.{d}f}"
+
+
+def mathnum(n):
+    return f"{n:,}".replace(",", "{,}")  # no space after the comma in math mode
+
+
+def tt(name):
+    return r"\texttt{" + name.replace("_", r"\_") + "}"
 
 
 # ----------------------------------------------------------------------------
@@ -44,9 +56,8 @@ def t_a_epochs():
         frozen = " / ".join(f"{100 * z / s:.0f}" for z, s in zip(r["zeros"], d["sizes"]))
         rows.append([e, f"{r['hinge']:.4f}", f"{r['J']:.4f}", pct(r["val_acc"]), f"{r['num_sv']:,}",
                      f"{r['num_touched']:,}", r["head_nonzero"], frozen, f"{sum(r['nonzero']):,}", r["stop"]])
-    return table(["epoch", "<i>H</i>", "<i>J</i>", "public acc. %", "|<i>S<sub>e</sub></i>|",
-                  "|<i>T<sub>e</sub></i>|", "head non-zero", "frozen % W1 / W2 / W3", "<i>K</i>", "stop"],
-                 rows, "num")
+    return table("rrrrrrrcrr", ["epoch", "$H$", "$J$", r"public acc.\ \%", "$|S_e|$", "$|T_e|$", "head non-zero",
+                                r"frozen \% $W_1$ / $W_2$ / $W_3$", "$K$", "stop"], rows)
 
 
 def t_a_logistic():
@@ -57,30 +68,33 @@ def t_a_logistic():
     for name, loss, shrink, ep in spec:
         r = load(f"a/{name}.json")["epochs"][ep - 1]
         rows.append([loss, shrink, ep, pct(r["val_acc"], 3), *r["nonzero"], f"{sum(r['nonzero']):,}"])
-    return table(["output unit and loss", "shrink + freezing", "epochs", "public acc. %",
-                  "non-zero W1 (704)", "W2 (2080)", "W3 (33)", "total (2817)"], rows, "num")
+    return table("lcrrrrrr", ["output unit and loss", "shrink + freezing", "epochs", r"public acc.\ \%",
+                              "$W_1$ (704)", "$W_2$ (2080)", "$W_3$ (33)", "total (2817)"], rows)
 
 
-SWEEP_ROWS = [("&lambda;<sub>head</sub>", ["lh_0", "lh_0.0005", "lh_0.001", "svm_base", "lh_0.004", "lh_0.008",
-                                          "lh_0.016"], ["0", "0.0005", "0.001", "0.002", "0.004", "0.008", "0.016"]),
-              ("&lambda;<sub>hidden</sub>", ["lhid_0", "lhid_3e-05", "svm_base", "lhid_0.0003", "lhid_0.001"],
+SWEEP_ROWS = [(r"$\lambda_{\mathrm{head}}$", ["lh_0", "lh_0.0005", "lh_0.001", "svm_base", "lh_0.004", "lh_0.008",
+                                             "lh_0.016"], ["0", "0.0005", "0.001", "0.002", "0.004", "0.008", "0.016"]),
+              (r"$\lambda_{\mathrm{hidden}}$", ["lhid_0", "lhid_3e-05", "svm_base", "lhid_0.0003", "lhid_0.001"],
                ["0", "0.00003", "0.0001", "0.0003", "0.001"]),
-              ("<i>E<sub>w</sub></i>", ["ew_1", "ew_5", "ew_10", "svm_base", "ew_25", "ew_40", "svm_plain"],
-               ["1", "5", "10", "15", "25", "40", "&gt; 50 (none)"])]
+              ("$E_w$", ["ew_1", "ew_5", "ew_10", "svm_base", "ew_25", "ew_40", "svm_plain"],
+               ["1", "5", "10", "15", "25", "40", "$>50$ (none)"])]
 
 
 def t_a_sweeps():
     rows = []
-    for label, names, vals in SWEEP_ROWS:
+    for g, (label, names, vals) in enumerate(SWEEP_ROWS):
+        if g:
+            rows.append(MIDRULE)
         for i, (n, v) in enumerate(zip(names, vals)):
             d = load(f"a/{n}.json")
             r = d["epochs"][-1]
-            first = label if i == 0 else ""
-            v = f"<b>{v}</b>" if n == "svm_base" else v
-            rows.append([first, v, " / ".join(map(str, r["nonzero"])), sum(r["nonzero"]), r["head_nonzero"],
-                         pct(r["val_acc"], 3), d["stop_epoch"] or "&ndash;"])
-    return table(["setting changed", "value", "non-zero W1 / W2 / W3", "<i>K</i>", "head non-zero",
-                  "public acc. %", "stop epoch"], rows, "num sweep")
+            cells = [label if i == 0 else "", v, " / ".join(map(str, r["nonzero"])), sum(r["nonzero"]),
+                     r["head_nonzero"], pct(r["val_acc"], 3), d["stop_epoch"] or "--"]
+            if n == "svm_base":
+                cells[1:] = [rf"\textbf{{{c}}}" for c in cells[1:]]
+            rows.append(cells)
+    return table("llcrrrr", ["setting changed", "value", "non-zero $W_1$ / $W_2$ / $W_3$", "$K$", "head non-zero",
+                             r"public acc.\ \%", "stop epoch"], rows)
 
 
 def t_a_stop():
@@ -90,45 +104,44 @@ def t_a_stop():
         s, r = d["stop_epoch"], d["epochs"]
         a, f = r[s - 1], r[-1]
         rows.append([label, s, pct(a["val_acc"]), pct(f["val_acc"]), sum(a["nonzero"]), sum(f["nonzero"])])
-    return table(["run", "stop fires at epoch", "acc. at stop %", "acc. at epoch 50 %", "<i>K</i> at stop",
-                  "<i>K</i> at epoch 50"], rows, "num")
+    return table("lrrrrr", ["run", "stop fires at epoch", r"acc.\ at stop \%", r"acc.\ at epoch 50 \%",
+                            "$K$ at stop", "$K$ at epoch 50"], rows)
 
 
 # ----------------------------------------------------------------------------
 # part (b)
 
 def t_b_heldout():
-    rows = [[r["data"], r["selection_S"], r["M"], r["K"], f"<b>{r['S']}</b>", r["scored_on"]]
-            for r in load("b/heldout.json")["rows"]]
-    return table(["data", "validation <i>S</i> of the selected network", "<i>M</i>", "<i>K</i>", "<i>S</i>",
-                  "scored on"], rows, "num")
+    rows = [[r["data"].replace("_", r"\_"), r["selection_S"], r["M"], r["K"], rf"\textbf{{{r['S']}}}",
+             r["scored_on"]] for r in load("b/heldout.json")["rows"]]
+    return table("lrrrrl", ["data", r"validation $S$", "$M$", "$K$", "$S$", "scored on"], rows)
 
 
 def t_b_network():
     net = load("b/final_network.json")
-    rows = [[f"{t['threshold_on_s']:+.2f}", t["n_inputs"], f"{t['mean_abs_weight']:.2f}",
-             f"{100 * t['rel_spread']:.1f}", f"{t['head_weight']:+.2f}"] for t in net["threshold_units"]]
-    return table(["threshold on <i>s</i>", "inputs", "mean |weight|", "spread of |weight| %", "head weight"],
-                 rows, "num")
+    rows = [[f"${t['threshold_on_s']:+.2f}$", t["n_inputs"], f"{t['mean_abs_weight']:.2f}",
+             f"{100 * t['rel_spread']:.1f}", f"${t['head_weight']:+.2f}$"] for t in net["threshold_units"]]
+    return table("rrrrr", ["threshold on $s$", "inputs", r"mean $|$weight$|$", r"spread of $|$weight$|$ \%",
+                           "head weight"], rows)
 
 
 def t_b_binarisers():
-    net = load("b/final_network.json")
-    bs = sorted(net["binarisers"], key=lambda b: b["features"][0])
+    bs = sorted(load("b/final_network.json")["binarisers"], key=lambda b: b["features"][0])
     head = ["feature"] + [str(b["features"][0] + 1) for b in bs]
-    row = ["weight"] + [f"{b['weights'][0]:+.2f}" for b in bs]
-    return table(head, [row], "num")
+    return table("l" + "r" * len(bs), head, [["weight"] + [f"${b['weights'][0]:+.2f}$" for b in bs]])
 
 
 # ----------------------------------------------------------------------------
 # part (c)
 
 # the Kaggle runs of part (c): progress.json of each run, copied to results/c/
-C_RUNS = [("prune2_progress.json", "1. magnitude pruning, 2 epochs per stage"),
-          ("shrink5e-4_progress.json", "2. shrink, &lambda;<sub>hidden</sub> = 5&middot;10<sup>&minus;4</sup>"),
-          ("shrink5e-3_progress.json", "3. shrink, &lambda;<sub>hidden</sub> = 5&middot;10<sup>&minus;3</sup> (final)"),
-          ("prune5_progress.json", "4. magnitude pruning, 5 epochs per stage")]
-C_FINAL = "shrink5e-3_progress.json"
+C_RUNS = [("prune2_progress.json", "1. magnitude pruning, 2 ep/stage"),
+          ("shrink5e-4_progress.json", r"2. plain shrink, $\lambda_{\mathrm{hidden}} = 5\cdot10^{-4}$"),
+          ("shrink5e-3_progress.json", r"3. plain shrink, $\lambda_{\mathrm{hidden}} = 5\cdot10^{-3}$"),
+          ("prune5_progress.json", "4. magnitude pruning, 5 ep/stage"),
+          ("v2_progress.json", r"\textbf{5. res/BN shrink + snap/KD (final)}"),
+          ("v2_agg_progress.json", r"6. harsher shrink ($\lambda_{\mathrm{hidden}} = 7\cdot10^{-3}$)")]
+C_FINAL = "v2_progress.json"
 
 
 def c_runs():
@@ -136,81 +149,97 @@ def c_runs():
             if os.path.exists(os.path.join(RES, "c", name))]
 
 
+def checkpoint(stage):
+    """'stage18.1' -> 'stage 18.1', 'hinge.10' -> 'epoch 10', 'snap7.bn' -> 'snap 7 (BN)'."""
+    if stage == "dense":
+        return "dense (fallback)"
+    if stage.endswith(".bn"):
+        return stage[:-3].replace("snap", "snap ") + " (BN)"
+    return (stage.replace("hinge.", "epoch ").replace("finetune.", "fine-tune ")
+            .replace("stage", "stage ").replace("snap", "snap "))
+
+
 def t_c_runs():
     rows = []
-    for _, label, d in c_runs():
+    for name, label, d in c_runs():
         hist, best = d["history"], d["best"]
-        rows.append([label, len(hist) - 1, f"{best['K']:,}", pct(best["acc"]), best["stage"],
-                     f"{hist[-1]['hours']:.2f}"])
-    return table(["run", "epochs", "<i>K</i> of the saved model", "its public acc. %", "saved at",
-                  "hours on the T4"], rows, "num left")
+        n_ep = sum(1 for h in hist if h["stage"] != "dense" and not h["stage"].endswith(".bn"))
+        cells = [label, n_ep, f"{best['K']:,}", pct(best["acc"]), checkpoint(best["stage"]),
+                 f"{hist[-1]['hours']:.2f}"]
+        if name == C_FINAL:
+            cells[1:] = [rf"\textbf{{{c}}}" for c in cells[1:]]
+        rows.append(cells)
+    return table("lrrrlr", ["run", "epochs", "$K$ kept", r"public acc.\ \%", "saved at", "T4 hours"], rows)
+
+
+def fmt_nz_pct(k, tot):
+    p = 100.0 * k / tot
+    if k == 0:
+        return "0.000"
+    return "$<$0.001" if p < 0.001 else f"{p:.3f}"
 
 
 def t_c_progress():
-    rows = [[h["stage"].replace("hinge.", "epoch "), f"{h['K']:,}", pct(h["K"] / 24373088, 2),
-             pct(h["public_acc"]), f"{h['hours']:.2f}"] for h in load(f"c/{C_FINAL}")["history"]]
-    return table(["checkpoint", "<i>K</i>", "non-zero %", "public acc. %", "hours"], rows, "num")
+    hist = {h["stage"]: h for h in load(f"c/{C_FINAL}")["history"]}
+    stage1 = ["dense", "hinge.1", "hinge.3", "hinge.5", "hinge.8", "hinge.10"]
+    stage2 = [f"snap{i}.bn" for i in range(1, 8) if f"snap{i}.bn" in hist]
+    rows = []
+    for s in stage1:
+        h = hist[s]
+        lbl = "dense" if s == "dense" else checkpoint(s)
+        rows.append([lbl, f"{h['K']:,}", fmt_nz_pct(h["K"], 24373088), pct(h["public_acc"]),
+                     f"{h['hours']:.2f}"])
+    rows.append(MIDRULE)
+    for s in stage2:
+        h = hist[s]
+        rows.append([checkpoint(s), f"{h['K']:,}", fmt_nz_pct(h["K"], 24373088), pct(h["public_acc"]),
+                     f"{h['hours']:.2f}"])
+    return table("lrrrr", ["checkpoint", "$K$", r"non-zero \%", r"public acc.\ \%", "hours"], rows)
+
+
+def t_c_blocks():
+    rows = [[tt(name.removeprefix("features.")), f"{b['nonzero']:,}", f"{b['weights']:,}",
+             fmt_nz_pct(b["nonzero"], b["weights"]),
+             f"{b['zero_channels']} / {b['channels']}" if b["channels"] else "--"]
+            for name, b in load("c/blocks.json").items()]
+    return table("lrrrr", ["block", "non-zero", "weights", r"non-zero \%", "zero channels / channels"], rows)
 
 
 def c_prune5():
     if not os.path.exists(os.path.join(RES, "c", "prune5_progress.json")):
-        return '<span class="todo">Result pending.</span>'
+        return r"\textbf{Result pending.}"
     d = load("c/prune5_progress.json")
     best, last = d["best"], d["history"][-1]
     stage = best["stage"].split(".")[0]
     where = ("the final fine-tuning" if stage == "finetune"
              else f"stage {stage[len('stage'):]} of {d['cfg']['stages']}")
-    return (f"Kept model: <i>K</i> = {best['K']:,} at {pct(best['acc'])}&nbsp;% after {where} "
-            f"({last['hours']:.2f}&nbsp;h for the whole run). At the end of the run (<i>K</i> = {last['K']:,}) "
-            f"the accuracy was {pct(last['public_acc'])}&nbsp;%.")
+    return (f"Kept model: $K = {mathnum(best['K'])}$ at {pct(best['acc'])}\\,\\% after {where} "
+            f"({last['hours']:.2f}\\,h for the whole run). At the end of the run ($K = {mathnum(last['K'])}$) "
+            f"the accuracy was {pct(last['public_acc'])}\\,\\%.")
 
 
-def t_c_blocks():
-    path = os.path.join(RES, "c", "blocks.json")
-    if not os.path.exists(path):
-        return ""
-    rows = [[name, f"{b['nonzero']:,}", f"{b['weights']:,}", f"{100 * b['nonzero'] / b['weights']:.2f}",
-             f"{b['zero_channels']} / {b['channels']}" if b["channels"] else "&ndash;"]
-            for name, b in load("c/blocks.json").items()]
-    return ('<p class="tcap"><b>Table 12.</b> The final model per block (blocks as in <code>check_part_c.py</code>): '
-            'non-zero weights, and conv output channels whose filters are entirely zero.</p>'
-            + table(["block", "non-zero", "weights", "non-zero %", "zero channels / channels"], rows, "num left"))
+def values():
+    """Numbers used in the text, as macros."""
+    hours = sum(d["history"][-1]["hours"] for _, _, d in c_runs())
+    return "\n".join([rf"\newcommand{{\cPruneFive}}{{{c_prune5()}}}",
+                      rf"\newcommand{{\cGpuHours}}{{{hours:.1f}}}", ""])
 
 
-def fig_c():
-    return ('<figure><img src="figures/c_search.svg"><figcaption><b>Figure 7.</b> The search: public-test '
-            'accuracy against the number of non-zero weights, one point per evaluated epoch of every Kaggle '
-            'run, from the dense model (left) towards fewer weights. The pruning runs move right stage by stage; '
-            'the shrink runs move right fastest in the first epochs, when the learning rate and with it the shrink '
-            'are largest. The collapses of runs 1 and 4 (stages 22 and 23) are below the axis.</figcaption></figure>')
+OUT = {"t_a_epochs": t_a_epochs, "t_a_logistic": t_a_logistic, "t_a_sweeps": t_a_sweeps, "t_a_stop": t_a_stop,
+       "t_b_heldout": t_b_heldout, "t_b_network": t_b_network, "t_b_binarisers": t_b_binarisers,
+       "t_c_runs": t_c_runs, "t_c_progress": t_c_progress, "t_c_blocks": t_c_blocks, "values": values}
 
 
-FILL = {"T_A_EPOCHS": t_a_epochs, "T_A_LOGISTIC": t_a_logistic, "T_A_SWEEPS": t_a_sweeps,
-        "T_A_STOP": t_a_stop, "T_B_HELDOUT": t_b_heldout, "T_B_NETWORK": t_b_network,
-        "T_B_BINARISERS": t_b_binarisers, "T_C_RUNS": t_c_runs, "T_C_PROGRESS": t_c_progress,
-        "T_C_BLOCKS": t_c_blocks, "FIG_C": fig_c, "C_PRUNE5": c_prune5,
-        "C_HOURS": lambda: f"{sum(d['history'][-1]['hours'] for _, _, d in c_runs()):.1f}"}
-
-
-def main(chrome="google-chrome"):
-    with open(os.path.join(HERE, "report.template.html")) as f:
-        doc = f.read()
-    for key, fn in FILL.items():
-        doc = doc.replace("{{" + key + "}}", fn())
-    assert "{{" not in doc, "unfilled placeholder"
-    out_html = os.path.join(HERE, "report.html")
-    with open(out_html, "w") as f:
-        f.write(doc)
-    profile = tempfile.mkdtemp()  # throwaway browser profile
-    try:
-        subprocess.run([shutil.which(chrome) or chrome, "--headless=new", "--disable-gpu", "--no-first-run",
-                        "--no-default-browser-check", f"--user-data-dir={profile}", "--no-pdf-header-footer",
-                        f"--print-to-pdf={os.path.join(HERE, 'report.pdf')}", "file://" + out_html],
-                       check=True, capture_output=True, timeout=120)
-    finally:
-        shutil.rmtree(profile, ignore_errors=True)
+def main():
+    os.makedirs(GEN, exist_ok=True)
+    for name, fn in OUT.items():
+        with open(os.path.join(GEN, name + ".tex"), "w") as f:
+            f.write(fn())
+    tectonic = shutil.which("tectonic")
+    assert tectonic, "tectonic not found: conda install -c conda-forge tectonic"
+    subprocess.run([tectonic, "report.tex"], cwd=HERE, check=True)
     print("wrote", os.path.join(HERE, "report.pdf"))
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:2])
+    main()
