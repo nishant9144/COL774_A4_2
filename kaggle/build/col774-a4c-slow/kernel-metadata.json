@@ -1,0 +1,11 @@
+{
+  "id": "nishanthardy/col774-a4c-slow",
+  "title": "col774-a4c-slow",
+  "code_file": "run.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": false,
+  "dataset_sources": ["arush7/celeba-dataset-for-max-margin-neural-networks", "nishanthardy/col774-a4-code"]
+}

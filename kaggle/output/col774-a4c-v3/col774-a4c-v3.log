@@ -1,0 +1,78 @@
+[{"stream_name":"stdout","time":129.160091321,"data":"teacher      cached 162,770 pairs  0.03 h\n"}
+,{"stream_name":"stdout","time":159.226727539,"data":"dense        acc 0.9870  K 24,373,088  0.04 h\n"}
+,{"stream_name":"stdout","time":314.554254425,"data":"hinge.1      acc 0.9352  K  1,310,267  0.08 h\n"}
+,{"stream_name":"stdout","time":469.472124841,"data":"hinge.2      acc 0.9376  K    334,569  0.13 h\n"}
+,{"stream_name":"stdout","time":633.515575112,"data":"hinge.3      acc 0.9327  K    157,144  0.17 h\n"}
+,{"stream_name":"stdout","time":798.758388225,"data":"hinge.4      acc 0.9408  K     91,630  0.22 h\n"}
+,{"stream_name":"stdout","time":963.753342159,"data":"hinge.5      acc 0.9232  K     64,916  0.26 h\n"}
+,{"stream_name":"stdout","time":1127.469920709,"data":"hinge.6      acc 0.9434  K     52,464  0.31 h\n"}
+,{"stream_name":"stdout","time":1289.854668887,"data":"hinge.7      acc 0.9570  K     43,258  0.35 h\n"}
+,{"stream_name":"stdout","time":1452.081020771,"data":"hinge.8      acc 0.9604  K     36,555  0.40 h\n"}
+,{"stream_name":"stdout","time":1613.484626648,"data":"hinge.9      acc 0.9649  K     33,078  0.44 h\n"}
+,{"stream_name":"stdout","time":1776.062375134,"data":"hinge.10     acc 0.9694  K     31,340  0.49 h\n"}
+,{"stream_name":"stdout","time":1926.262973692,"data":"snap1.1      acc 0.9717  K     15,902  0.53 h\n"}
+,{"stream_name":"stdout","time":2075.026644885,"data":"snap1.2      acc 0.9785  K     15,902  0.57 h\n"}
+,{"stream_name":"stdout","time":2224.819561363,"data":"snap1.3      acc 0.9805  K     15,902  0.61 h\n"}
+,{"stream_name":"stdout","time":2374.66021844,"data":"snap1.4      acc 0.9812  K     15,902  0.65 h\n"}
+,{"stream_name":"stdout","time":2401.957712057,"data":"snap1.bn     acc 0.9807  K     15,899  0.66 h\n"}
+,{"stream_name":"stdout","time":2553.475198973,"data":"snap2.1      acc 0.9786  K      9,905  0.70 h\n"}
+,{"stream_name":"stdout","time":2703.307056826,"data":"snap2.2      acc 0.9813  K      9,905  0.75 h\n"}
+,{"stream_name":"stdout","time":2853.122702263,"data":"snap2.3      acc 0.9817  K      9,905  0.79 h\n"}
+,{"stream_name":"stdout","time":3002.859859276,"data":"snap2.4      acc 0.9826  K      9,905  0.83 h\n"}
+,{"stream_name":"stdout","time":3025.399956137,"data":"snap2.bn     acc 0.9827  K      9,905  0.84 h\n"}
+,{"stream_name":"stdout","time":3176.837265186,"data":"snap3.1      acc 0.9810  K      6,422  0.88 h\n"}
+,{"stream_name":"stdout","time":3326.873890869,"data":"snap3.2      acc 0.9822  K      6,422  0.92 h\n"}
+,{"stream_name":"stdout","time":3476.680281807,"data":"snap3.3      acc 0.9824  K      6,422  0.96 h\n"}
+,{"stream_name":"stdout","time":3626.886374471,"data":"snap3.4      acc 0.9827  K      6,422  1.00 h\n"}
+,{"stream_name":"stdout","time":3649.420356188,"data":"snap3.bn     acc 0.9827  K      6,422  1.01 h\n"}
+,{"stream_name":"stdout","time":3800.730239376,"data":"snap4.1      acc 0.9810  K      4,411  1.05 h\n"}
+,{"stream_name":"stdout","time":3950.968713042,"data":"snap4.2      acc 0.9819  K      4,411  1.09 h\n"}
+,{"stream_name":"stdout","time":4101.022209416,"data":"snap4.3      acc 0.9821  K      4,411  1.13 h\n"}
+,{"stream_name":"stdout","time":4251.163331445,"data":"snap4.4      acc 0.9818  K      4,411  1.18 h\n"}
+,{"stream_name":"stdout","time":4273.458681616,"data":"snap4.bn     acc 0.9818  K      4,411  1.18 h\n"}
+,{"stream_name":"stdout","time":4424.29120798,"data":"snap5.1      acc 0.9805  K      3,070  1.22 h\n"}
+,{"stream_name":"stdout","time":4574.415506553,"data":"snap5.2      acc 0.9819  K      3,070  1.27 h\n"}
+,{"stream_name":"stdout","time":4724.873912993,"data":"snap5.3      acc 0.9818  K      3,070  1.31 h\n"}
+,{"stream_name":"stdout","time":4873.646155021,"data":"snap5.4      acc 0.9824  K      3,070  1.35 h\n"}
+,{"stream_name":"stdout","time":4896.124701869,"data":"snap5.bn     acc 0.9823  K      3,070  1.35 h\n"}
+,{"stream_name":"stderr","time":4897.26218558,"data":"/kaggle/input/datasets/nishanthardy/col774-a4-code/training.py:558: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":4897.262240522,"data":"  sched.step()\n"}
+,{"stream_name":"stderr","time":5032.1085294,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stderr","time":5032.109851103,"data":"  File \"/kaggle/input/datasets/nishanthardy/col774-a4-code/training.py\", line 704, in \u003cmodule\u003e\n"}
+,{"stream_name":"stderr","time":5032.109866278,"data":"    main(sys.argv[1], sys.argv[2], cfg)\n"}
+,{"stream_name":"stderr","time":5032.109871806,"data":"    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":5032.109876578,"data":"  File \"/kaggle/input/datasets/nishanthardy/col774-a4-code/training.py\", line 668, in main\n"}
+,{"stream_name":"stderr","time":5032.109882238,"data":"    if not run_epochs(f\"snap{idx}\", cfg[\"snap_epochs\"], cfg[\"snap_lr\"], 0.0,\n"}
+,{"stream_name":"stderr","time":5032.109887468,"data":"           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":5032.109892326,"data":"                      1.0 - count_nonzero(params) / total, shrink_on=False, use_teacher=True):\n"}
+,{"stream_name":"stderr","time":5032.109897289,"data":"                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":5032.109901654,"data":"  File \"/kaggle/input/datasets/nishanthardy/col774-a4-code/training.py\", line 649, in run_epochs\n"}
+,{"stream_name":"stderr","time":5032.109906583,"data":"    checkpoint(f\"{label}.{e}\", sparsity)\n"}
+,{"stream_name":"stderr","time":5032.109911354,"data":"    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":5032.109915534,"data":"  File \"/kaggle/input/datasets/nishanthardy/col774-a4-code/training.py\", line 618, in checkpoint\n"}
+,{"stream_name":"stderr","time":5032.109919978,"data":"    compact = cfg.get(\"compact_head\", True) and compact_head(model.head)\n"}
+,{"stream_name":"stderr","time":5032.109924557,"data":"                                                ~~~~~~~~~~~~^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":5032.109928773,"data":"  File \"/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py\", line 124, in decorate_context\n"}
+,{"stream_name":"stderr","time":5032.109933133,"data":"    return func(*args, **kwargs)\n"}
+,{"stream_name":"stderr","time":5032.109937354,"data":"  File \"/kaggle/input/datasets/nishanthardy/col774-a4-code/training.py\", line 359, in compact_head\n"}
+,{"stream_name":"stderr","time":5032.109942052,"data":"    h_lo, h_hi = hidden1(torch.tensor([lo, hi], dtype=torch.float64))\n"}
+,{"stream_name":"stderr","time":5032.10994616,"data":"                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":5032.109950342,"data":"  File \"/kaggle/input/datasets/nishanthardy/col774-a4-code/training.py\", line 349, in hidden1\n"}
+,{"stream_name":"stderr","time":5032.10995468,"data":"    return torch.relu(a[None] * x[:, None] + b0[None])\n"}
+,{"stream_name":"stderr","time":5032.109958784,"data":"                      ~~~~~~~~^~~~~~~~~~~~\n"}
+,{"stream_name":"stderr","time":5032.109965788,"data":"RuntimeError: Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!\n"}
+,{"stream_name":"stderr","time":5037.688527687,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stderr","time":5037.689450895,"data":"  File \"/kaggle/src/script.py\", line 15, in \u003cmodule\u003e\n"}
+,{"stream_name":"stderr","time":5037.689467833,"data":"    subprocess.run(cmd, check=True)\n"}
+,{"stream_name":"stderr","time":5037.689471907,"data":"    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":5037.689475368,"data":"  File \"/usr/lib/python3.13/subprocess.py\", line 578, in run\n"}
+,{"stream_name":"stderr","time":5037.689478916,"data":"    raise CalledProcessError(retcode, process.args,\n"}
+,{"stream_name":"stderr","time":5037.689482808,"data":"                             output=stdout, stderr=stderr)\n"}
+,{"stream_name":"stderr","time":5037.689487791,"data":"subprocess.CalledProcessError: Command '['/usr/bin/python3', '/kaggle/input/datasets/nishanthardy/col774-a4-code/training.py', '/kaggle/input/datasets/arush7/celeba-dataset-for-max-margin-neural-networks', '/kaggle/working']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stderr","time":5039.971738888,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":5039.971767804,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":5040.276369297,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":5040.276390011,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":5041.20371103,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":5042.242783754,"data":"[NbConvertApp] Writing 274779 bytes to __results__.html\n"}
+]

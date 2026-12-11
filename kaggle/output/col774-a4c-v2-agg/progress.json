@@ -1,0 +1,151 @@
+{
+ "cfg": {
+  "batch_size": 128,
+  "lr": 0.01,
+  "lr_min": 0.0005,
+  "momentum": 0.9,
+  "lam_head": 0.0001,
+  "lam_hidden": 0.007,
+  "res_power": 0.35,
+  "lam_bn": 0.0015,
+  "hinge_epochs": 10,
+  "snap_targets": [
+   12000,
+   7500,
+   5000,
+   3400,
+   2300,
+   1600,
+   1100,
+   800
+  ],
+  "snap_epochs": 3,
+  "snap_lr": 0.003,
+  "block_min": 8,
+  "kd_weight": 0.5,
+  "kd_temp": 2.0,
+  "bn_recal_batches": 80,
+  "stages": 0,
+  "epochs_per_stage": 5,
+  "final_sparsity": 0.997,
+  "layer_floor": 0.2,
+  "finetune_epochs": 0,
+  "target_acc": 0.976,
+  "train_fraction": 1.0,
+  "budget_hours": 11.0,
+  "seed": 0
+ },
+ "total_weights": 24373088,
+ "best": {
+  "K": 24373088,
+  "acc": 0.9869633059847989,
+  "stage": "dense"
+ },
+ "history": [
+  {
+   "stage": "dense",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9869633059847989,
+   "K": 24373088,
+   "hours": 0.03673023892773522
+  },
+  {
+   "stage": "hinge.1",
+   "target_sparsity": 0.0,
+   "public_acc": 0.8924346906931092,
+   "K": 781456,
+   "hours": 0.08031586726506551
+  },
+  {
+   "stage": "hinge.2",
+   "target_sparsity": 0.0,
+   "public_acc": 0.8822167413298435,
+   "K": 151855,
+   "hours": 0.1260890285174052
+  },
+  {
+   "stage": "hinge.3",
+   "target_sparsity": 0.0,
+   "public_acc": 0.8980218452710526,
+   "K": 74272,
+   "hours": 0.17289711700545418
+  },
+  {
+   "stage": "hinge.4",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9330548145165349,
+   "K": 46486,
+   "hours": 0.21769114123450387
+  },
+  {
+   "stage": "hinge.5",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9312427643831479,
+   "K": 30117,
+   "hours": 0.2618745153480106
+  },
+  {
+   "stage": "hinge.6",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9168470327679066,
+   "K": 22059,
+   "hours": 0.3059841118918525
+  },
+  {
+   "stage": "hinge.7",
+   "target_sparsity": 0.0,
+   "public_acc": 0.952232345094881,
+   "K": 16873,
+   "hours": 0.35002213690016004
+  },
+  {
+   "stage": "hinge.8",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9471485377762118,
+   "K": 12899,
+   "hours": 0.39415073679553136
+  },
+  {
+   "stage": "hinge.9",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9582221774802436,
+   "K": 11256,
+   "hours": 0.4401852842171987
+  },
+  {
+   "stage": "hinge.10",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9460411738058087,
+   "K": 10198,
+   "hours": 0.48594307051764596
+  },
+  {
+   "stage": "snap2.1",
+   "target_sparsity": 1.0,
+   "public_acc": 0.5742688881059043,
+   "K": 0,
+   "hours": 0.5277407503128052
+  },
+  {
+   "stage": "snap2.2",
+   "target_sparsity": 1.0,
+   "public_acc": 0.5742688881059043,
+   "K": 0,
+   "hours": 0.5683368588818444
+  },
+  {
+   "stage": "snap2.3",
+   "target_sparsity": 1.0,
+   "public_acc": 0.5742688881059043,
+   "K": 0,
+   "hours": 0.6087401439746221
+  },
+  {
+   "stage": "snap2.bn",
+   "target_sparsity": 1.0,
+   "public_acc": 0.5742688881059043,
+   "K": 0,
+   "hours": 0.6156813004281786
+  }
+ ]
+}

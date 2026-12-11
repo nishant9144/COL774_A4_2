@@ -1,37 +1,28 @@
-# COL774 A4.2 part (b): a small and accurate max-margin network (minimise S = M + K).
-#
-# usage: python mmnn_b.py input_path output_path
-#
-# One restart = warm-up with the hinge loss, then shrink + freezing + cascade,
-# then a few rounds of greedy pruning and fine-tuning. Restarts run until the
-# time budget is used and the network with the best validation S is kept on disk.
-
 import time
 
-START = time.time()  # the 10 minutes count from process start
+START = time.time()
 
 import os
 import sys
 
-# the matrices are small, one BLAS thread is enough and faster
 for var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(var, "1")
 
 import numpy as np
 
 CFG = {
-    "arch": [10, 64, 32, 1],  # same for every restart
+    "arch": [10, 64, 32, 1],
     "batch_size": 64,
-    "eta0": 1.0,              # eta = eta0 / sqrt(epoch)
+    "eta0": 1.0,
     "warmup_epochs": 8,
-    "sparse_epochs": 16,      # epochs with shrink, freezing and cascade
+    "sparse_epochs": 16,
     "lam_head": 0.002,
     "lam_hidden": 0.0001,
     "prune_rounds": 3,
     "finetune_epochs": 2,
     "finetune_eta": 0.05,
-    "budget": 480.0,          # seconds, the program is killed at 600
-    "test_size": 20000,       # rows of the hidden test set
+    "budget": 480.0,
+    "test_size": 20000,
 }
 
 
@@ -87,12 +78,9 @@ def shrink(w, c):
 
 def freeze_and_cascade(W, M):
     L = len(W)
-    # freeze the exact zeros
     for l in range(L):
         M[l][1:][W[l][1:] == 0] = 0
         W[l] *= M[l]
-    # a unit with no inputs left just outputs tanh(bias): move that constant
-    # into the biases of the next layer and remove the unit
     for l in range(L - 1):
         const = np.all(M[l][1:] == 0, axis=0)
         if const.any():
@@ -102,7 +90,6 @@ def freeze_and_cascade(W, M):
             M[l][0, const] = 0
             W[l + 1][1:][const] = 0
             M[l + 1][1:][const] = 0
-    # cascade: a unit with no outgoing weights is dead
     for l in range(L - 1, 0, -1):
         dead = np.all(M[l][1:] == 0, axis=1)
         W[l - 1][:, dead] = 0
@@ -110,7 +97,6 @@ def freeze_and_cascade(W, M):
 
 
 def write_weights(out_dir, W):
-    # write to a temp file and rename, so a kill never leaves half-written files
     for l, w in enumerate(W, 1):
         tmp = os.path.join(out_dir, f".w_{l}.npy.tmp")
         with open(tmp, "wb") as f:
@@ -119,7 +105,6 @@ def write_weights(out_dir, W):
 
 
 def write_params(out_dir, cfg, epochs, seed):
-    # P is not used (fixed schedule), so it is written as 0
     rows = [epochs, cfg["batch_size"], str(cfg["arch"]).replace(" ", ""), 1, cfg["eta0"], 1,
             seed, cfg["lam_head"], cfg["lam_hidden"], cfg["warmup_epochs"] + 1, 0]
     tmp = os.path.join(out_dir, ".my_params.txt.tmp")
@@ -129,12 +114,10 @@ def write_params(out_dir, cfg, epochs, seed):
 
 
 class Best:
-    """Keeps the best network so far (lowest validation S) on disk."""
-
     def __init__(self, out_dir):
         self.out_dir = out_dir
         self.S = float("inf")
-        self.stats = None  # (S, M, K, restart, epochs)
+        self.stats = None
 
     def offer(self, W, S, Mv, K, cfg, restart, epochs):
         if S < self.S:
@@ -145,15 +128,13 @@ class Best:
 
 
 class Trainer:
-    """One restart from fresh random weights."""
-
     def __init__(self, cfg, data, best, restart, deadline):
         self.cfg, self.best, self.restart, self.deadline = cfg, best, restart, deadline
         self.X, self.y, self.Xv, self.yv = data
         self.rng = np.random.default_rng(restart)
         self.W, self.M = init_weights(cfg["arch"], self.rng)
         self.epochs_done = 0
-        self.history = []  # (stage, epoch, M, K, S)
+        self.history = []
 
     def out_of_time(self):
         return time.time() > self.deadline
@@ -162,8 +143,6 @@ class Trainer:
         return self.cfg["eta0"] / np.sqrt(self.epochs_done + 1)
 
     def epoch(self, eta, lam_head=0.0, lam_hidden=0.0):
-        """One pass of shuffled mini-batch SGD with masks (and the shrink if
-        lambda > 0). Returns False when the time is up."""
         W, M, L, b = self.W, self.M, len(self.W), self.cfg["batch_size"]
         order = self.rng.permutation(len(self.y))
         for s in range(0, len(order), b):
@@ -187,16 +166,10 @@ class Trainer:
         self.best.offer(self.W, Mv + K, Mv, K, self.cfg, self.restart, self.epochs_done)
 
     def prune(self):
-        """Try to remove weights one by one, smallest first. A removal is kept
-        if it costs fewer than N / test_size extra training mistakes, i.e. less
-        than one test mistake, which is what one weight costs in S.
-        Removing one weight only changes one column of one layer, so instead of
-        a full forward pass we update cached activations."""
         X, y, W, M = self.X, self.y, self.W, self.M
         L = len(W)
         allowed = len(y) / self.cfg["test_size"]
 
-        # A[l] = input of layer l, Z[l] = its pre-activation
         A, Z = [X], []
         for l in range(L):
             Z.append(A[l] @ W[l][1:] + W[l][0])
@@ -210,10 +183,9 @@ class Trainer:
             if self.out_of_time():
                 break
             w = W[l][i, j]
-            if w == 0:  # already removed by the cascade
+            if w == 0:
                 continue
 
-            # new column j of Z[l] without this weight, then the layers after it
             zj = Z[l][:, j] - (w * A[l][:, i - 1] if i > 0 else w)
             f, new_Z, new_A = zj, [], []
             if l < L - 1:
@@ -234,7 +206,7 @@ class Trainer:
                 if l < L - 1:
                     A[l + 1][:, j] = aj
                 Z[l + 1:], A[l + 2:] = new_Z, new_A
-                freeze_and_cascade(W, M)  # removes dead units, the output stays the same
+                freeze_and_cascade(W, M)
 
     def run(self):
         cfg = self.cfg
@@ -272,7 +244,7 @@ def main(argv, cfg=CFG):
     test_path = os.path.join(input_path, "public_test.npz")
     if os.path.exists(test_path):
         Xv, yv = load(test_path)
-    else:  # no validation file: hold out the last 20000 training rows
+    else:
         Xv, yv, X, y = X[-20000:], y[-20000:], X[:-20000], y[:-20000]
     data = (X, y, Xv, yv)
 
@@ -282,7 +254,7 @@ def main(argv, cfg=CFG):
     while time.time() < deadline:
         t = Trainer(cfg, data, best, restart, deadline)
         if restart == 0:
-            t.evaluate("init")  # so there is a valid network on disk right away
+            t.evaluate("init")
         t.run()
         trainers.append(t)
         restart += 1

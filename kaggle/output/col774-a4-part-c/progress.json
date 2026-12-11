@@ -1,0 +1,363 @@
+{
+ "cfg": {
+  "batch_size": 128,
+  "lr": 0.01,
+  "momentum": 0.9,
+  "lam_head": 0.0001,
+  "lam_hidden": 0.0,
+  "hinge_epochs": 1,
+  "stages": 24,
+  "epochs_per_stage": 2,
+  "final_sparsity": 0.997,
+  "layer_floor": 0.2,
+  "finetune_epochs": 2,
+  "target_acc": 0.975,
+  "train_fraction": 1.0,
+  "budget_hours": 11.0,
+  "seed": 0
+ },
+ "total_weights": 24373088,
+ "best": {
+  "K": 462761,
+  "acc": 0.9758393315548397,
+  "stage": "stage18.1"
+ },
+ "history": [
+  {
+   "stage": "dense",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9869633059847989,
+   "K": 24373088,
+   "hours": 0.024261775347921583
+  },
+  {
+   "stage": "hinge.1",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9878693310514924,
+   "K": 24373076,
+   "hours": 0.06080135014322069
+  },
+  {
+   "stage": "stage1.1",
+   "target_sparsity": 0.11950441261574064,
+   "public_acc": 0.9862586198218151,
+   "K": 21460404,
+   "hours": 0.09687054885758294
+  },
+  {
+   "stage": "stage1.2",
+   "target_sparsity": 0.11950441261574064,
+   "public_acc": 0.9873156490662909,
+   "K": 21460386,
+   "hours": 0.13267676062054104
+  },
+  {
+   "stage": "stage2.1",
+   "target_sparsity": 0.22905613425925936,
+   "public_acc": 0.9861076156440328,
+   "K": 18790299,
+   "hours": 0.1687402030494478
+  },
+  {
+   "stage": "stage2.2",
+   "target_sparsity": 0.22905613425925936,
+   "public_acc": 0.9880706699552021,
+   "K": 18790287,
+   "hours": 0.20435766345924802
+  },
+  {
+   "stage": "stage3.1",
+   "target_sparsity": 0.329087890625,
+   "public_acc": 0.9876176574218554,
+   "K": 16352225,
+   "hours": 0.24030823085043165
+  },
+  {
+   "stage": "stage3.2",
+   "target_sparsity": 0.329087890625,
+   "public_acc": 0.9878693310514924,
+   "K": 16352214,
+   "hours": 0.2758554916249381
+  },
+  {
+   "stage": "stage4.1",
+   "target_sparsity": 0.42003240740740727,
+   "public_acc": 0.9869129712588715,
+   "K": 14135626,
+   "hours": 0.31171416368749405
+  },
+  {
+   "stage": "stage4.2",
+   "target_sparsity": 0.42003240740740727,
+   "public_acc": 0.9881713394070569,
+   "K": 14135621,
+   "hours": 0.34714092479811776
+  },
+  {
+   "stage": "stage5.1",
+   "target_sparsity": 0.502322410300926,
+   "public_acc": 0.9863592892736699,
+   "K": 12247336,
+   "hours": 0.3829717410273022
+  },
+  {
+   "stage": "stage5.2",
+   "target_sparsity": 0.502322410300926,
+   "public_acc": 0.9876679921477828,
+   "K": 12247331,
+   "hours": 0.41840114096800485
+  },
+  {
+   "stage": "stage6.1",
+   "target_sparsity": 0.576390625,
+   "public_acc": 0.9872653143403635,
+   "K": 10501439,
+   "hours": 0.4542320699824227
+  },
+  {
+   "stage": "stage6.2",
+   "target_sparsity": 0.576390625,
+   "public_acc": 0.9875169879700005,
+   "K": 10501438,
+   "hours": 0.4896614678038491
+  },
+  {
+   "stage": "stage7.1",
+   "target_sparsity": 0.6426697771990741,
+   "public_acc": 0.987214979614436,
+   "K": 8882979,
+   "hours": 0.5253981865114636
+  },
+  {
+   "stage": "stage7.2",
+   "target_sparsity": 0.6426697771990741,
+   "public_acc": 0.9873659837922183,
+   "K": 8882978,
+   "hours": 0.5608583410580953
+  },
+  {
+   "stage": "stage8.1",
+   "target_sparsity": 0.7015925925925925,
+   "public_acc": 0.9864599587255247,
+   "K": 7426554,
+   "hours": 0.5966085869736142
+  },
+  {
+   "stage": "stage8.2",
+   "target_sparsity": 0.7015925925925925,
+   "public_acc": 0.9872653143403635,
+   "K": 7426553,
+   "hours": 0.6320990661780039
+  },
+  {
+   "stage": "stage9.1",
+   "target_sparsity": 0.753591796875,
+   "public_acc": 0.9863089545477425,
+   "K": 6136341,
+   "hours": 0.6678320291969512
+  },
+  {
+   "stage": "stage9.2",
+   "target_sparsity": 0.753591796875,
+   "public_acc": 0.9864096239995973,
+   "K": 6136340,
+   "hours": 0.703300685816341
+  },
+  {
+   "stage": "stage10.1",
+   "target_sparsity": 0.7991001157407409,
+   "public_acc": 0.986610962903307,
+   "K": 5008127,
+   "hours": 0.7389685971869363
+  },
+  {
+   "stage": "stage10.2",
+   "target_sparsity": 0.7991001157407409,
+   "public_acc": 0.987214979614436,
+   "K": 5008126,
+   "hours": 0.7744681690798866
+  },
+  {
+   "stage": "stage11.1",
+   "target_sparsity": 0.8385502748842592,
+   "public_acc": 0.985050586399557,
+   "K": 4028161,
+   "hours": 0.8100991321934594
+  },
+  {
+   "stage": "stage11.2",
+   "target_sparsity": 0.8385502748842592,
+   "public_acc": 0.9858559420143957,
+   "K": 4028160,
+   "hours": 0.8455510513650046
+  },
+  {
+   "stage": "stage12.1",
+   "target_sparsity": 0.872375,
+   "public_acc": 0.9845472391402829,
+   "K": 3186164,
+   "hours": 0.8811008079184426
+  },
+  {
+   "stage": "stage12.2",
+   "target_sparsity": 0.872375,
+   "public_acc": 0.9852519253032668,
+   "K": 3186164,
+   "hours": 0.916558457215627
+  },
+  {
+   "stage": "stage13.1",
+   "target_sparsity": 0.9010070167824074,
+   "public_acc": 0.9855539336588313,
+   "K": 2472408,
+   "hours": 0.9521427437331942
+  },
+  {
+   "stage": "stage13.2",
+   "target_sparsity": 0.9010070167824074,
+   "public_acc": 0.9859062767403232,
+   "K": 2472408,
+   "hours": 0.9875943850146399
+  },
+  {
+   "stage": "stage14.1",
+   "target_sparsity": 0.9248790509259259,
+   "public_acc": 0.9839432224291539,
+   "K": 1876313,
+   "hours": 1.0231548419263627
+  },
+  {
+   "stage": "stage14.2",
+   "target_sparsity": 0.9248790509259259,
+   "public_acc": 0.9855539336588313,
+   "K": 1876312,
+   "hours": 1.0586491628487904
+  },
+  {
+   "stage": "stage15.1",
+   "target_sparsity": 0.944423828125,
+   "public_acc": 0.9829868626365329,
+   "K": 1387503,
+   "hours": 1.094354546467463
+  },
+  {
+   "stage": "stage15.2",
+   "target_sparsity": 0.944423828125,
+   "public_acc": 0.9845975738662103,
+   "K": 1387503,
+   "hours": 1.129965365131696
+  },
+  {
+   "stage": "stage16.1",
+   "target_sparsity": 0.960074074074074,
+   "public_acc": 0.9821311722957669,
+   "K": 995890,
+   "hours": 1.165643068353335
+  },
+  {
+   "stage": "stage16.2",
+   "target_sparsity": 0.960074074074074,
+   "public_acc": 0.9832385362661701,
+   "K": 995890,
+   "hours": 1.201244050330586
+  },
+  {
+   "stage": "stage17.1",
+   "target_sparsity": 0.9722625144675926,
+   "public_acc": 0.9795641012734686,
+   "K": 691181,
+   "hours": 1.2369228900141187
+  },
+  {
+   "stage": "stage17.2",
+   "target_sparsity": 0.9722625144675926,
+   "public_acc": 0.981426486132783,
+   "K": 691179,
+   "hours": 1.272521634697914
+  },
+  {
+   "stage": "stage18.1",
+   "target_sparsity": 0.981421875,
+   "public_acc": 0.9758393315548397,
+   "K": 462761,
+   "hours": 1.3082569117678535
+  },
+  {
+   "stage": "stage18.2",
+   "target_sparsity": 0.981421875,
+   "public_acc": 0.9774500427845171,
+   "K": 462761,
+   "hours": 1.3438475563791064
+  },
+  {
+   "stage": "stage19.1",
+   "target_sparsity": 0.9879848813657408,
+   "public_acc": 0.9696481602657674,
+   "K": 299359,
+   "hours": 1.3794158543480768
+  },
+  {
+   "stage": "stage19.2",
+   "target_sparsity": 0.9879848813657408,
+   "public_acc": 0.9717622187547189,
+   "K": 299358,
+   "hours": 1.4148165943887498
+  },
+  {
+   "stage": "stage20.1",
+   "target_sparsity": 0.9923842592592592,
+   "public_acc": 0.9652187043841546,
+   "K": 189828,
+   "hours": 1.4500815304120382
+  },
+  {
+   "stage": "stage20.2",
+   "target_sparsity": 0.9923842592592592,
+   "public_acc": 0.9697488297176222,
+   "K": 189826,
+   "hours": 1.4852220902178022
+  },
+  {
+   "stage": "stage21.1",
+   "target_sparsity": 0.995052734375,
+   "public_acc": 0.9597322192580662,
+   "K": 123389,
+   "hours": 1.5203983393642637
+  },
+  {
+   "stage": "stage21.2",
+   "target_sparsity": 0.995052734375,
+   "public_acc": 0.9654703780137918,
+   "K": 123387,
+   "hours": 1.5554850306775836
+  },
+  {
+   "stage": "stage22.1",
+   "target_sparsity": 0.9964230324074074,
+   "public_acc": 0.5742688881059043,
+   "K": 89267,
+   "hours": 1.5899434171120326
+  },
+  {
+   "stage": "stage22.2",
+   "target_sparsity": 0.9964230324074074,
+   "public_acc": 0.5742688881059043,
+   "K": 89267,
+   "hours": 1.6242222332954406
+  },
+  {
+   "stage": "finetune.1",
+   "target_sparsity": 0.9964230324074074,
+   "public_acc": 0.5742688881059043,
+   "K": 89266,
+   "hours": 1.6584746882650587
+  },
+  {
+   "stage": "finetune.2",
+   "target_sparsity": 0.9964230324074074,
+   "public_acc": 0.9411587053908491,
+   "K": 89266,
+   "hours": 1.6927687472105026
+  }
+ ]
+}

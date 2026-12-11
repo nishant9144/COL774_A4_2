@@ -1,8 +1,3 @@
-# COL774 A4.2 part (a): neural network with a linear SVM on top (hinge loss),
-# 1-norm shrink, freezing of zero weights and the backward cascade.
-#
-# usage: python mmnn_a.py input_path output_path param.txt
-
 import ast
 import os
 import sys
@@ -19,7 +14,7 @@ def read_params(path):
         "arch": [int(u) for u in ast.literal_eval(lines[2])],
         "adaptive": int(lines[3]) == 1,
         "eta0": float(lines[4]),
-        "activation": int(lines[5]),  # always 1 (tanh)
+        "activation": int(lines[5]),
         "seed": int(lines[6]),
         "lam_head": float(lines[7]),
         "lam_hidden": float(lines[8]),
@@ -46,7 +41,6 @@ def init_weights(arch, seed):
 
 
 def forward(W, X):
-    # acts[l] is the input of layer l (acts[0] = X); f is the SVM score
     acts = [X]
     for w in W[:-1]:
         acts.append(np.tanh(acts[-1] @ w[1:] + w[0]))
@@ -60,7 +54,6 @@ def scores(W, X, chunk=50000):
 
 def gradients(W, acts, f, y):
     n = len(y)
-    # hinge loss: only the examples with y*f < 1 (support vectors) get a gradient
     delta = (-(y * ((y * f) < 1)) / n)[:, None]
     G = [None] * len(W)
     for l in range(len(W) - 1, -1, -1):
@@ -70,7 +63,7 @@ def gradients(W, acts, f, y):
         g[1:] = A.T @ delta
         G[l] = g
         if l > 0:
-            delta = (delta @ W[l][1:].T) * (1 - A ** 2)  # tanh'(z) = 1 - tanh(z)^2
+            delta = (delta @ W[l][1:].T) * (1 - A ** 2)
     return G
 
 
@@ -85,7 +78,6 @@ def freeze_and_cascade(W, M):
 
 
 def train(X, y, p, hook=None):
-    # hook(name, W) lets tools/verify_a.py save the checkpoints of the checker
     W, M = init_weights(p["arch"], p["seed"])
     L, N, b = len(W), len(y), p["batch_size"]
     E_w, P = p["E_w"], p["patience"]
@@ -94,8 +86,8 @@ def train(X, y, p, hook=None):
         hook("init", W)
 
     touched = np.zeros(N, dtype=bool)
-    e0 = None     # first epoch >= E_w with fewer than N/10 support vectors
-    counts = {}   # epoch -> (num_touched, num_frozen)
+    e0 = None
+    counts = {}
     trace = []
     it = 0
     for epoch in range(1, p["epochs"] + 1):
@@ -124,7 +116,6 @@ def train(X, y, p, hook=None):
         if hook and epoch == E_w:
             hook("freeze1", W)
 
-        # stopping criterion, only recorded in trace.txt
         sv = (y * scores(W, X)) < 1
         num_sv = int(sv.sum())
         num_frozen = int(sum((m == 0).sum() for m in M))

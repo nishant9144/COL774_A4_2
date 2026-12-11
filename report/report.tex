@@ -57,11 +57,11 @@ fires at epoch 42; with the logistic loss the same network is still at chance af
 \textbf{(b)} \code{mmnn\_b.py} scores $M = 32$, $K = 107$, $S = 139$ on the released public test set (the part (a)
 example: 477) and $S = 140$--$147$ on held-out test sets of three freshly generated datasets, in 480\,s. The learned
 network is a readable parity circuit (Section~\ref{sec:b-network}).
-\textbf{(c)} \code{sparse\_model.pt} keeps $K = 1{,}564$ of the 24.4 million weights of InceptionV3 (0.0064\,\%, a
-$15{,}584\times$ reduction) at $A = 97.77\,\%$ on the public test set, trained in 1.52\,h on a Kaggle T4: resolution-
+\textbf{(c)} \code{sparse\_model.pt} keeps $K = 1{,}364$ of the 24.4 million weights of InceptionV3 (0.0056\,\%, a
+$17{,}869\times$ reduction) at $A = 97.53\,\%$ on the public test set, trained in 3.35\,h on a Kaggle T4: resolution-
 and BatchNorm-aware SVM shrink with an exact zero/constant cascade and bias folding, followed by progressive
-dust-snapping and unpenalized distillation fine-tuning from \code{base\_model.pt}. It is $35.6\times$ smaller than
-plain uniform shrink ($55{,}609$) and $296\times$ smaller than gradual magnitude pruning ($462{,}761$).
+dust-snapping and unpenalized distillation fine-tuning from \code{base\_model.pt}. It is $40.8\times$ smaller than
+plain uniform shrink ($55{,}609$) and $339\times$ smaller than gradual magnitude pruning ($462{,}761$).
 
 {\raggedright All code, experiment scripts and raw logs are in the project repository: \path{tools/report_a.py} and
 \path{tools/report_a_runs.py} (part (a) experiments), \path{tools/exp_b.py} and the logs in
@@ -443,10 +443,10 @@ $S$ 160--180.
 % ===========================================================================
 \section{Part (c): sparse InceptionV3 on CelebA}
 
-The submitted \code{sparse\_model.pt} has $\boldsymbol{A = 97.77\,\%}$ on the public test set (444 of 19,867 images
-misclassified) with $\boldsymbol{K = 1{,}564}$ non-zero weights, 0.0064\,\% of the 24,373,088 weights of
-\code{base\_model.pt} (98.70\,\%)---a $15{,}584\times$ compression. \code{check\_part\_c.py} gives the exact same $A$
-and $K$ on CPU and on the T4, with no warnings. Training took 1.52\,h on a single Kaggle T4.
+The submitted \code{sparse\_model.pt} has $\boldsymbol{A = 97.53\,\%}$ on the public test set (491 of 19,867 images
+misclassified) with $\boldsymbol{K = 1{,}364}$ non-zero weights, 0.0056\,\% of the 24,373,088 weights of
+\code{base\_model.pt} (98.70\,\%)---a $17{,}869\times$ compression. \code{check\_part\_c.py} on CPU gives the same $A$
+and $K$ as the scoring inside \code{training.py} on the T4. Training took 3.35\,h on a single Kaggle T4.
 
 \subsection{Why plain uniform shrink stops at 55,609 weights}
 Applying the plain Section~B.7 recipe ($\lamhid = 5\cdot10^{-3}$, 10 epochs of cosine-decayed SGD) already beat
@@ -486,28 +486,43 @@ positive floor $\eta_{\min} = 5\cdot10^{-4}$ so the shrink remains active in epo
 (iii) masks are applied, Nesterov \code{momentum\_buffer} entries are zeroed wherever $w = 0$, and any filter whose
 weights or $\gamma_c$ are all zero has $\gamma_c \leftarrow 0$ and $\beta_c \leftarrow \min(\beta_c, 0)$ so it outputs
 exact $0$. Exact zeros are frozen at the end of every epoch, followed by \code{cascade\_and\_fold}.
-\item \textbf{Exact \code{cascade\_and\_fold} (Section B.7).} Iterated to a fixed point: a forward pass tracks which
+\item \textbf{\code{cascade\_and\_fold} (Section B.7).} Iterated to a fixed point: a forward pass tracks which
 channels are identically zero or spatially constant, zeroes downstream filter slices reading zero channels, folds
 spatially constant channels into \code{bn.running\_mean} across unpadded $1\times1$ convolutions and into linear biases
 across \code{AdaptiveAvgPool2d(1)} and \code{head.0} $\to$ \code{head.3} $\to$ \code{head.5}; then a backward pass on a
 positive surrogate graph (\code{max\_pool2d} replaced by \code{avg\_pool2d}) zeroes every filter and hidden unit with
-no live path to the output. On real CelebA images this changes logits by $< 3\cdot10^{-7}$ (float32 rounding).
-\item \textbf{Stage 2: progressive dust-snapping, distillation fine-tuning and BN recalibration (7 stages $\times$ 3
-epochs).} At startup we cache \code{base\_model.pt}'s logits $f_T$ on \code{train.npz} (unflipped and flipped; 0.04\,h).
-Stage~2 steps through targets $K \in \{16{,}000, 10{,}000, 6{,}500, 4{,}500, 3{,}200, 2{,}300, 1{,}700\}$: at each
+no live path to the output. Filters reading constants made non-uniform by padding are kept as varying, and a dead
+filter is clamped to output 0 only if its constant output already is 0 (positive constants are folded on the next
+pass instead). On real CelebA images it changes logits by $\le 3\cdot10^{-7}$ (float32 rounding) on the models of
+runs 1, 3 and 5. (Runs 5 and 6 used an earlier version that clamped positive constants too; on run~3's model that
+version moves logits by up to 0.13. Every checkpoint is scored after the cascade, so reported $A$ and $K$ are always
+those of the saved weights.)
+\item \textbf{Stage 2: progressive dust-snapping, distillation fine-tuning and BN recalibration (up to 15 stages
+$\times$ 4 epochs).} At startup we cache \code{base\_model.pt}'s logits $f_T$ on \code{train.npz} (unflipped and
+flipped; 0.04\,h). Stage~2 steps through targets $K \in \{16{,}000, 10{,}000, 6{,}500, 4{,}500, 3{,}200, 2{,}300,
+1{,}700\}$, then in steps of about 17\,\% $\{1{,}400, 1{,}150, 950, 800, 680, 580, 500, 430\}$: at each
 stage it snaps the globally smallest BatchNorm-scaled weights $|w|\cdot|\gamma|/\sqrt{\mathrm{var}+\epsilon}$ to zero
 (protecting up to 8 weights per block so no block is severed), runs \code{cascade\_and\_fold}, and fine-tunes only the
-surviving weights for 3 epochs \emph{without} hidden weight shrink ($\eta$: $0.003 \to 0$). Because $>96\,\%$ of
+surviving weights for 4 epochs \emph{without} hidden weight shrink ($\eta$: $0.003 \to 0$); a stage that ends below
+the selection floor gets 3 rescue epochs ($\eta$: $0.0015 \to 0$). Because $>96\,\%$ of
 training images lie outside the margin ($y f(x) > 1$) and give zero hinge gradient, Stage~2 blends half hinge loss with
 half teacher distillation from $f_T$ (binary KL at $T = 2$ plus smooth-$L_1$ on clamped logits), then refreshes
 BatchNorm running statistics in float32 over 80 training batches (keeping the recalibrated stats only if validation
 accuracy does not drop).
 \item \textbf{Selection.} After every epoch and BN recalibration, the public test set is scored as
-\code{check\_part\_c.py} does, and the sparsest model with $A \ge 97.6\,\%$ ($6\sigma$ above the 97\,\% gate) is saved.
+\code{check\_part\_c.py} does, and the sparsest model with $A \ge 97.5\,\%$ is saved. The public and private sets
+are independent samples of about 20,000 images, so at $A \approx 97.5\,\%$ their accuracies differ with standard
+deviation $\sqrt{2 \cdot 0.975 \cdot 0.025 / 19{,}900} \approx 0.16$ points: the floor is about $3\sigma$ above the
+97\,\% gate.
+\item \textbf{Exact head compaction.} If \code{head.0} reads a single pooled channel $x \ge 0$, the head is a
+piecewise-linear function of $x$; \code{compact\_head} finds all its kinks, and if $\operatorname{sign} f$ changes
+exactly once (at $x = t$), the checkpoint is scored and saved with the same rule in 3 weights,
+$f = \operatorname{ReLU}(\pm(t - x) + \delta) - \delta$. (On run~5's model this gives $K = 1{,}552$ with identical
+predictions; the final model's head reads 3 channels, so it was not used.)
 \end{itemize}
 
 \subsection{How we got there}
-All six runs are full Kaggle T4 runs of \code{training.py} (Figure~\ref{fig:c-search}, Table~\ref{tab:c-runs}):
+All seven runs are full Kaggle T4 runs of \code{training.py} (Figure~\ref{fig:c-search}, Table~\ref{tab:c-runs}):
 \begin{enumerate}\setlength{\itemsep}{0pt}
 \item \textbf{Gradual magnitude pruning, 2 epochs/stage.} Hinge loss + head shrink, 24 cubic-schedule stages to 99.7\,\%
 zeros, BatchNorm-scaled global ranking with a $0.2\times$ layer-density floor. Kept: $K = 462{,}761$ at 97.58\,\%
@@ -519,22 +534,32 @@ epoch~1 ($K = 1.77$M), then recovered to 98.08\,\% at $K = 55{,}609$---$8.3\time
 weight-dust and BatchNorm diagnosis above.
 \item \textbf{Magnitude pruning, 5 epochs/stage} (4 fine-tune epochs). \cPruneFive{} Slower pruning went $2.4\times$
 further than run~1 ($189{,}767$), but still collapsed at stage 23 ($76{,}634$) and took 4.24\,h.
-\item \textbf{Two-stage resolution/BN shrink + cascade + snap/KD (final).} Stage~1 reached $K = 23{,}429$ at 97.16\,\%
+\item \textbf{Two-stage resolution/BN shrink + cascade + snap/KD.} Stage~1 reached $K = 23{,}429$ at 97.16\,\%
 (already $2.4\times$ smaller than run~3). Stage~2 then climbed \emph{above} run~3's accuracy while cutting $K$ by
 another $15\times$: 98.24\,\% at $K = 9{,}962$, \textbf{98.31\,\% at $\boldsymbol{K = 4{,}465}$}, 98.15\,\% at
-$3{,}051$, 97.90\,\% at $2{,}223$, and \textbf{97.77\,\% at $\boldsymbol{K = 1{,}564}$} (\code{snap7.bn}).
+$3{,}051$, 97.90\,\% at $2{,}223$, and \textbf{97.77\,\% at $\boldsymbol{K = 1{,}564}$} (\code{snap7.bn}), where its
+schedule ended after 1.52\,h.
 \item \textbf{Harsher shrink ($\boldsymbol{\lamhid = 7\cdot10^{-3}, p = 0.35, \lambda_{\mathrm{bn}} = 1.5\cdot10^{-3}}$)}
 (negative result). Stage~1 pushed $K$ to 10,198 at epoch~10, but accuracy was still 94.60\,\% ($< 97.1\,\%$). An
 unguarded fallback reloaded the last saved model---\code{dense} (24.4M)---and snapped directly to $K = 7{,}500$ in one
 shot, severing an entire block so \code{cascade\_and\_fold} collapsed $K \to 0$ (57.4\,\%). We added a
 \code{best["stage"] != "dense"} guard in \code{training.py}; it also confirms that one-shot $99.97\,\%$ pruning fails
 without gradual shrink first.
+\item \textbf{Longer snap schedule (final).} Run~5 had used 1.5 of the 12 available hours and was still losing only
+0.13--0.25 points per 30\,\% cut in $K$, so we continued its schedule below 1,700 in finer steps, with 4 epochs per
+stage, rescue epochs, the 97.5\,\% floor, the exact cascade and head compaction. Down to $K \approx 1{,}550$ it
+reproduced run~5 within noise (98.29\,\% at $9{,}916$, 98.30\,\% at $4{,}401$, 98.09\,\% at $2{,}196$, 97.69\,\% at
+$1{,}555$), which also shows that a rerun of \code{training.py} gives a comparable model. It then reached
+\textbf{97.53\,\% at $\boldsymbol{K = 1{,}364}$} (\code{snap8.4}, saved), but only about 97.2\,\% at 1,026 and
+97.1\,\% at 908 even with rescue epochs, and 96.47\,\% at 635. The fallback then reloaded the 1,364-weight model and snapped it to
+580 in one step, which severed the network ($K \to 0$) and ended the run at 3.35\,h. (A first attempt crashed at
+1.4\,h on a CPU/GPU device mismatch in \code{compact\_head}; it is not counted.)
 \end{enumerate}
 
 \begin{table}[htbp]
 \centering\small
-\caption{The six Kaggle T4 runs: the model each run saves (sparsest checkpoint above the selection floor; 97.5\,\% in
-runs 1--4, 97.6\,\% in runs 5--6) and total T4 wall-clock time.}
+\caption{The seven Kaggle T4 runs: the model each run saves (sparsest checkpoint above the selection floor; 97.5\,\% in
+runs 1--4 and 7, 97.6\,\% in runs 5--6) and total T4 wall-clock time.}
 \label{tab:c-runs}
 \input{generated/t_c_runs}
 \end{table}
@@ -544,53 +569,63 @@ runs 1--4, 97.6\,\% in runs 5--6) and total T4 wall-clock time.}
 \includegraphics[width=\linewidth]{figures/c_search.pdf}
 \caption{The Part~(c) search: public-test accuracy against non-zero weights $K$ (decreasing to the right, log scale).
 Runs 1 and 4 collapse below the axis near $K \approx 8\cdot10^4$; plain shrink (run~3) stalls at $55{,}609$; the
-two-stage method (run~5, blue) reaches 98.31\,\% at $K = 4{,}465$ and 97.77\,\% at $K = 1{,}564$.}
+two-stage method (run~5, dashed blue) reaches 98.31\,\% at $K = 4{,}465$ and 97.77\,\% at $K = 1{,}564$, and its
+longer schedule (run~7, solid blue) 97.53\,\% at $K = 1{,}364$.}
 \label{fig:c-search}
 \end{figure}
 
-Every run uses \code{python training.py <dataset> /kaggle/working ['<overrides>']}:
+Every run is \code{python training.py <dataset> /kaggle/working ['<overrides>']}. Runs 1--4 used the earlier
+single-stage \code{training.py} (git commit \code{9006c9a}: plain shrink with $\lamhid = 5\cdot10^{-3}$ by default,
+cosine decay to 0, no momentum clearing, BatchNorm shrink or cascade, selection floor 97.5\,\%); runs 5 and 6 used
+the two-stage script with the 7-target schedule, 3 epochs per stage, floor 97.6\,\% and the earlier cascade (run~6
+also before the fallback guard), and run~7 the submitted \code{training.py}. Their overrides were:
 \begin{itemize}\setlength{\itemsep}{0pt}\footnotesize\raggedright
-\item[] run 1: \code{\{"lam\_hidden": 0, "res\_power": 0, "lam\_bn": 0, "hinge\_epochs": 1, "snap\_targets": [], "stages": 24, "epochs\_per\_stage": 2, "finetune\_epochs": 2, "target\_acc": 0.975\}}
-\item[] run 2: \code{\{"lam\_hidden": 5e-4, "lr\_min": 0, "res\_power": 0, "lam\_bn": 0, "snap\_targets": [], "target\_acc": 0.975\}}
-\item[] run 3: \code{\{"lam\_hidden": 5e-3, "lr\_min": 0, "res\_power": 0, "lam\_bn": 0, "snap\_targets": [], "target\_acc": 0.975\}}
-\item[] run 4: \code{\{"lam\_hidden": 0, "res\_power": 0, "lam\_bn": 0, "hinge\_epochs": 1, "snap\_targets": [], "stages": 24, "epochs\_per\_stage": 5, "finetune\_epochs": 4, "target\_acc": 0.975\}}
-\item[] run 5 (final): none (the defaults of \code{training.py})
+\item[] run 1: \code{\{"lam\_hidden": 0, "hinge\_epochs": 1, "stages": 24, "epochs\_per\_stage": 2, "finetune\_epochs": 2\}}
+\item[] run 2: \code{\{"lam\_hidden": 5e-4\}}
+\item[] run 3: none
+\item[] run 4: \code{\{"lam\_hidden": 0, "hinge\_epochs": 1, "stages": 24, "epochs\_per\_stage": 5, "finetune\_epochs": 4\}}
+\item[] run 5: none (the defaults of that script)
 \item[] run 6: \code{\{"lam\_hidden": 7e-3, "res\_power": 0.35, "lam\_bn": 1.5e-3, "snap\_targets": [12000, 7500, 5000, 3400, 2300, 1600, 1100, 800]\}}
+\item[] run 7 (final): none (the defaults of the submitted \code{training.py})
 \end{itemize}
 
-\subsection{Anatomy of the 1,564-weight model}
+\subsection{Anatomy of the 1,364-weight model}
 
 \begin{table}[htbp]
 \centering\small
-\caption{Selected Stage~1 epochs and every Stage~2 checkpoint of the final run (run~5) on \code{public\_test.npz}.}
+\caption{Selected Stage~1 epochs and the Stage~2 checkpoints of the final run (run~7) on \code{public\_test.npz}: every
+BN recalibration, the last rescue epoch where there was one, and the saved model (\code{snap8.4}).}
 \label{tab:c-progress}
 \input{generated/t_c_progress}
 \end{table}
 
 \begin{table}[htbp]
 \centering\small
-\caption{The final model ($K = 1{,}564$) per block: non-zero weights and conv output channels whose filters are
+\caption{The final model ($K = 1{,}364$) per block: non-zero weights and conv output channels whose filters are
 entirely zero.}
 \label{tab:c-blocks}
 \input{generated/t_c_blocks}
 \end{table}
 
 Tables~\ref{tab:c-progress} and~\ref{tab:c-blocks} show the trajectory and block structure of the submitted model.
-Across the entire network, \textbf{16,737 of the 17,216 convolution output channels (97.22\,\%) are completely zero}:
+Across the entire network, \textbf{16,725 of the 17,216 convolution output channels (97.15\,\%) are completely zero}:
 \begin{itemize}\setlength{\itemsep}{0pt}
 \item \textbf{Stem and \code{Mixed\_5}:} resolution-aware shrink and BN slimming cut the stem (\code{Conv2d\_1a} to
-\code{Conv2d\_4a}) from 31,723 weights in run~3 down to \textbf{556} (only 8 of 32 channels survive in
-\code{Conv2d\_1a}), and \code{Mixed\_5b/c/d} from 19,078 down to \textbf{701}.
-\item \textbf{Deep Inception blocks:} \code{Mixed\_6a}--\code{6e} keep \textbf{243} weights out of 7.96 million
-(\code{Mixed\_6e} collapses to a single $1\times1$ branch of 6 channels, 15 weights), while \code{Mixed\_7a}--\code{7c}
-keep \textbf{49} weights out of 12.80 million---\code{Mixed\_7c} retains just \textbf{3 weights in a single output
-channel} (\code{branch\_pool.conv}) out of 6,070,272 weights and 3,264 channels.
-\item \textbf{A 15-weight scalar-shaping head:} because only 1 of the 2,048 pooled channels leaving \code{Mixed\_7c}
-varies with the image (the constants were folded into \code{head.0.bias}), \code{head.0} keeps \textbf{7} weights
-mapping that single feature into 7 ReLU units, \code{head.3} keeps \textbf{7} weights combining them into 1 unit, and
-the SVM head \code{head.5} keeps \textbf{1} weight (out of 2,621,952 dense head weights).
+\code{Conv2d\_4a}) from 31,723 weights in run~3 down to \textbf{399} (only 7 of 32 channels survive in
+\code{Conv2d\_1a}), and \code{Mixed\_5b/c/d} from 19,078 down to \textbf{583}. Together they hold 72\,\% of $K$:
+almost all of the remaining computation happens at high resolution.
+\item \textbf{Deep Inception blocks:} \code{Mixed\_6a}--\code{6e} keep \textbf{254} weights out of 7.96 million
+(\code{Mixed\_6e} keeps 11 weights in 6 channels), while \code{Mixed\_7a}--\code{7c} keep \textbf{78} weights out of
+12.80 million; \code{Mixed\_7c} keeps \textbf{19 weights in 7 output channels} out of 6,070,272 weights and 3,264
+channels.
+\item \textbf{A 50-weight head:} only 3 of the 2,048 pooled channels leaving \code{Mixed\_7c} reach the head (the
+constants were folded into \code{head.0.bias}). \code{head.0} keeps \textbf{24} weights, each feeding one of 24 ReLU
+units from one of the 3 channels; \code{head.3} keeps \textbf{24} weights combining them into 2 units; and the SVM head
+\code{head.5} keeps \textbf{2} weights (out of 2,621,952 dense head weights). Because the head reads three channels,
+the single-threshold compaction does not apply.
 \end{itemize}
-Public-test accuracy is 97.77\,\% ($0.77$ points, or $\approx 7.7$ standard errors on 19,962 images, above the 97\,\%
-private gate). Training took 1.52\,h on a Kaggle T4; all six runs in Table~\ref{tab:c-runs} used \cGpuHours\,GPU hours.
+Public-test accuracy is 97.53\,\%, 0.53 points or about $3.4\sigma$ (with $\sigma \approx 0.16$ points for the
+public--private difference) above the 97\,\% private gate. Training took 3.35\,h on a Kaggle T4; all seven runs in
+Table~\ref{tab:c-runs} used \cGpuHours\,GPU hours.
 
 \end{document}

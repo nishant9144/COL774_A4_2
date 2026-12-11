@@ -1,0 +1,93 @@
+{
+ "cfg": {
+  "batch_size": 64,
+  "lr": 0.01,
+  "lr_min": 0.0005,
+  "momentum": 0.9,
+  "lam_head": 0.0001,
+  "lam_hidden": 0.005,
+  "res_power": 0.25,
+  "lam_bn": 0.001,
+  "hinge_epochs": 1,
+  "snap_targets": [
+   1400,
+   1150
+  ],
+  "snap_epochs": 1,
+  "snap_lr": 0.003,
+  "rescue_epochs": 1,
+  "compact_head": true,
+  "block_min": 8,
+  "kd_weight": 0.5,
+  "kd_temp": 2.0,
+  "bn_recal_batches": 2,
+  "target_acc": 0.95,
+  "train_fraction": 1.0,
+  "budget_hours": 11.0,
+  "seed": 0
+ },
+ "total_weights": 24373088,
+ "best": {
+  "K": 1323,
+  "acc": 0.95703125,
+  "stage": "snap1.1"
+ },
+ "history": [
+  {
+   "stage": "dense",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9609375,
+   "K": 1552,
+   "hours": 0.008108629385630289,
+   "compact_head": true
+  },
+  {
+   "stage": "hinge.1",
+   "target_sparsity": 0.0,
+   "public_acc": 0.9453125,
+   "K": 1552,
+   "hours": 0.017177249987920126,
+   "compact_head": true
+  },
+  {
+   "stage": "snap1.1",
+   "target_sparsity": 0.9999452264727391,
+   "public_acc": 0.95703125,
+   "K": 1323,
+   "hours": 0.026184668011135524,
+   "compact_head": true
+  },
+  {
+   "stage": "snap1.bn",
+   "target_sparsity": 0.9999452264727391,
+   "public_acc": 0.953125,
+   "K": 1323,
+   "hours": 0.029489388863245647,
+   "compact_head": true
+  },
+  {
+   "stage": "snap2.1",
+   "target_sparsity": 0.9999572479285349,
+   "public_acc": 0.55078125,
+   "K": 1030,
+   "hours": 0.03862698859638638,
+   "compact_head": true
+  },
+  {
+   "stage": "snap2.bn",
+   "target_sparsity": 0.9999572479285349,
+   "public_acc": 0.921875,
+   "K": 1030,
+   "hours": 0.041893364124827914,
+   "compact_head": true
+  },
+  {
+   "stage": "snap2r.1",
+   "target_sparsity": 0.9999572479285349,
+   "public_acc": 0.9375,
+   "K": 1030,
+   "hours": 0.05067095054520501,
+   "compact_head": true
+  }
+ ]
+}

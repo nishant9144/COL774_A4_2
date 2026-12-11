@@ -1,78 +1,78 @@
 {
  "features.Conv2d_1a_3x3": {
-  "nonzero": 78,
+  "nonzero": 51,
   "weights": 864,
   "channels": 32,
-  "zero_channels": 24
+  "zero_channels": 25
  },
  "features.Conv2d_2a_3x3": {
-  "nonzero": 42,
+  "nonzero": 41,
   "weights": 9216,
   "channels": 32,
-  "zero_channels": 22
+  "zero_channels": 23
  },
  "features.Conv2d_2b_3x3": {
-  "nonzero": 137,
+  "nonzero": 90,
   "weights": 18432,
   "channels": 64,
-  "zero_channels": 30
+  "zero_channels": 33
  },
  "features.Conv2d_3b_1x1": {
-  "nonzero": 72,
+  "nonzero": 55,
   "weights": 5120,
   "channels": 80,
-  "zero_channels": 49
+  "zero_channels": 52
  },
  "features.Conv2d_4a_3x3": {
-  "nonzero": 227,
+  "nonzero": 162,
   "weights": 138240,
   "channels": 192,
-  "zero_channels": 144
+  "zero_channels": 146
  },
  "features.Mixed_5b": {
-  "nonzero": 266,
+  "nonzero": 215,
   "weights": 254976,
   "channels": 464,
-  "zero_channels": 373
+  "zero_channels": 376
  },
  "features.Mixed_5c": {
-  "nonzero": 190,
+  "nonzero": 186,
   "weights": 276480,
   "channels": 496,
-  "zero_channels": 432
+  "zero_channels": 422
  },
  "features.Mixed_5d": {
-  "nonzero": 245,
+  "nonzero": 182,
   "weights": 284160,
   "channels": 496,
-  "zero_channels": 419
+  "zero_channels": 426
  },
  "features.Mixed_6a": {
-  "nonzero": 23,
+  "nonzero": 33,
   "weights": 1152000,
   "channels": 640,
-  "zero_channels": 632
+  "zero_channels": 627
  },
  "features.Mixed_6b": {
-  "nonzero": 67,
+  "nonzero": 115,
   "weights": 1294336,
   "channels": 1536,
-  "zero_channels": 1512
+  "zero_channels": 1489
  },
  "features.Mixed_6c": {
-  "nonzero": 86,
+  "nonzero": 63,
   "weights": 1687552,
   "channels": 1728,
-  "zero_channels": 1689
+  "zero_channels": 1702
  },
  "features.Mixed_6d": {
-  "nonzero": 52,
+  "nonzero": 32,
   "weights": 1687552,
   "channels": 1728,
-  "zero_channels": 1709
+  "zero_channels": 1711
  },
  "features.Mixed_6e": {
-  "nonzero": 15,
+  "nonzero": 11,
   "weights": 2138112,
   "channels": 1920,
   "zero_channels": 1914
@@ -84,31 +84,31 @@
   "zero_channels": 1273
  },
  "features.Mixed_7b": {
-  "nonzero": 33,
+  "nonzero": 46,
   "weights": 5038080,
   "channels": 3264,
-  "zero_channels": 3252
+  "zero_channels": 3249
  },
  "features.Mixed_7c": {
-  "nonzero": 3,
+  "nonzero": 19,
   "weights": 6070272,
   "channels": 3264,
-  "zero_channels": 3263
+  "zero_channels": 3257
  },
  "head.0": {
-  "nonzero": 7,
+  "nonzero": 24,
   "weights": 2097152,
   "channels": 0,
   "zero_channels": 0
  },
  "head.3": {
-  "nonzero": 7,
+  "nonzero": 24,
   "weights": 524288,
   "channels": 0,
   "zero_channels": 0
  },
  "head.5": {
-  "nonzero": 1,
+  "nonzero": 2,
   "weights": 512,
   "channels": 0,
   "zero_channels": 0

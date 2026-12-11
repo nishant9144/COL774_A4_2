@@ -1,0 +1,8 @@
+teacher      cached 384 pairs  0.01 h
+dense        acc 0.9609  K      1,552  0.01 h  (3-weight head)
+hinge.1      acc 0.9453  K      1,552  0.02 h  (3-weight head)
+snap1.1      acc 0.9570  K      1,323  0.03 h  (3-weight head)
+snap1.bn     acc 0.9531  K      1,323  0.03 h  (3-weight head)
+snap2.1      acc 0.5508  K      1,030  0.04 h  (3-weight head)
+snap2.bn     acc 0.9219  K      1,030  0.04 h  (3-weight head)
+snap2r.1     acc 0.9375  K      1,030  0.05 h  (3-weight head)

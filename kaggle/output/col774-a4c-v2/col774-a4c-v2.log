@@ -1,0 +1,49 @@
+[{"stream_name":"stdout","time":129.247033223,"data":"teacher      cached 162,770 pairs  0.03 h\n"}
+,{"stream_name":"stdout","time":159.166935107,"data":"dense        acc 0.9870  K 24,373,088  0.04 h\n"}
+,{"stream_name":"stdout","time":324.572697281,"data":"hinge.1      acc 0.9527  K  1,109,839  0.08 h\n"}
+,{"stream_name":"stdout","time":491.646989823,"data":"hinge.2      acc 0.5981  K    293,965  0.13 h\n"}
+,{"stream_name":"stdout","time":669.494021619,"data":"hinge.3      acc 0.9347  K    130,980  0.18 h\n"}
+,{"stream_name":"stdout","time":848.895380864,"data":"hinge.4      acc 0.9306  K     80,177  0.23 h\n"}
+,{"stream_name":"stdout","time":1027.748769979,"data":"hinge.5      acc 0.9433  K     51,002  0.28 h\n"}
+,{"stream_name":"stdout","time":1206.25480955,"data":"hinge.6      acc 0.9413  K     40,430  0.33 h\n"}
+,{"stream_name":"stdout","time":1384.498731537,"data":"hinge.7      acc 0.9586  K     31,534  0.38 h\n"}
+,{"stream_name":"stdout","time":1562.6008508,"data":"hinge.8      acc 0.9680  K     26,950  0.43 h\n"}
+,{"stream_name":"stdout","time":1740.994497892,"data":"hinge.9      acc 0.9666  K     24,717  0.48 h\n"}
+,{"stream_name":"stdout","time":1919.288276741,"data":"hinge.10     acc 0.9716  K     23,429  0.53 h\n"}
+,{"stream_name":"stdout","time":2081.746746088,"data":"snap1.1      acc 0.9698  K     15,953  0.57 h\n"}
+,{"stream_name":"stdout","time":2242.693095612,"data":"snap1.2      acc 0.9792  K     15,953  0.62 h\n"}
+,{"stream_name":"stdout","time":2404.249006191,"data":"snap1.3      acc 0.9807  K     15,953  0.66 h\n"}
+,{"stream_name":"stdout","time":2431.074000373,"data":"snap1.bn     acc 0.9808  K     15,953  0.67 h\n"}
+,{"stream_name":"stdout","time":2593.634957707,"data":"snap2.1      acc 0.9811  K      9,962  0.71 h\n"}
+,{"stream_name":"stdout","time":2755.579050648,"data":"snap2.2      acc 0.9815  K      9,962  0.76 h\n"}
+,{"stream_name":"stdout","time":2917.578542076,"data":"snap2.3      acc 0.9824  K      9,962  0.80 h\n"}
+,{"stream_name":"stdout","time":2940.188878654,"data":"snap2.bn     acc 0.9821  K      9,962  0.81 h\n"}
+,{"stream_name":"stdout","time":3102.558671927,"data":"snap3.1      acc 0.9802  K      6,467  0.86 h\n"}
+,{"stream_name":"stdout","time":3264.244858763,"data":"snap3.2      acc 0.9818  K      6,467  0.90 h\n"}
+,{"stream_name":"stdout","time":3426.149890547,"data":"snap3.3      acc 0.9827  K      6,467  0.95 h\n"}
+,{"stream_name":"stdout","time":3448.715244057,"data":"snap3.bn     acc 0.9827  K      6,467  0.95 h\n"}
+,{"stream_name":"stdout","time":3611.062438989,"data":"snap4.1      acc 0.9814  K      4,465  1.00 h\n"}
+,{"stream_name":"stdout","time":3772.740588702,"data":"snap4.2      acc 0.9827  K      4,465  1.04 h\n"}
+,{"stream_name":"stdout","time":3934.389277061,"data":"snap4.3      acc 0.9831  K      4,465  1.09 h\n"}
+,{"stream_name":"stdout","time":3956.883219798,"data":"snap4.bn     acc 0.9828  K      4,465  1.09 h\n"}
+,{"stream_name":"stdout","time":4118.992209406,"data":"snap5.1      acc 0.9794  K      3,051  1.14 h\n"}
+,{"stream_name":"stdout","time":4280.698468957,"data":"snap5.2      acc 0.9804  K      3,051  1.18 h\n"}
+,{"stream_name":"stdout","time":4442.327689607,"data":"snap5.3      acc 0.9814  K      3,051  1.23 h\n"}
+,{"stream_name":"stdout","time":4464.8036627,"data":"snap5.bn     acc 0.9815  K      3,051  1.23 h\n"}
+,{"stream_name":"stderr","time":4466.295809493,"data":"/kaggle/input/datasets/nishanthardy/col774-a4-code/training.py:482: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":4466.295875042,"data":"  sched.step()\n"}
+,{"stream_name":"stdout","time":4627.586538517,"data":"snap6.1      acc 0.9780  K      2,223  1.28 h\n"}
+,{"stream_name":"stdout","time":4788.975863965,"data":"snap6.2      acc 0.9783  K      2,223  1.32 h\n"}
+,{"stream_name":"stdout","time":4950.474158328,"data":"snap6.3      acc 0.9789  K      2,223  1.37 h\n"}
+,{"stream_name":"stdout","time":4972.986468329,"data":"snap6.bn     acc 0.9790  K      2,223  1.38 h\n"}
+,{"stream_name":"stdout","time":5135.111601743,"data":"snap7.1      acc 0.9739  K      1,564  1.42 h\n"}
+,{"stream_name":"stdout","time":5296.619450669,"data":"snap7.2      acc 0.9774  K      1,564  1.47 h\n"}
+,{"stream_name":"stdout","time":5458.140196958,"data":"snap7.3      acc 0.9771  K      1,564  1.51 h\n"}
+,{"stream_name":"stdout","time":5480.331724456,"data":"snap7.bn     acc 0.9777  K      1,564  1.52 h\n"}
+,{"stream_name":"stderr","time":5489.165846352,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":5489.165892666,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":5489.526980339,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":5489.527030307,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":5490.575889385,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":5491.853696166,"data":"[NbConvertApp] Writing 274779 bytes to __results__.html\n"}
+]

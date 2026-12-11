@@ -4,7 +4,7 @@
 |---|---|---|
 | `mmnn_a.py` | (a) | Algorithm 1 from first principles (numpy): tanh MLP, hinge loss on a linear SVM head, soft-threshold shrink, freezing and backward cascade, `trace.txt` with the stopping criterion. |
 | `mmnn_b.py` | (b) | Competitive sparse network within the 10-minute budget (numpy only). |
-| `training.py` | (c) | Sparse GenderInception on CelebA (PyTorch, Kaggle T4): K = 1,564 at 97.77 % public accuracy. |
+| `training.py` | (c) | Sparse GenderInception on CelebA (PyTorch, Kaggle T4): K = 1,364 at 97.53 % public accuracy. |
 | `tools/` | | Verification and experiment scripts (not part of the submission). |
 
 Course material (statement PDF, datasets, checker scripts, reference weights)
@@ -117,32 +117,45 @@ See `docs/part_b_experiments.md` for the search, including what did not work.
    momentum clearing on zero weights, cosine decay to `lr_min = 5e-4`, and
    end-of-epoch freezing plus an exact forward/backward zero-channel cascade
    and constant-bias folding (`cascade_and_fold`).
-2. **Progressive dust-snapping + distillation fine-tuning (7 stages x 3 epochs):**
-   steps `K` down `[16000, 10000, 6500, 4500, 3200, 2300, 1700]` by zeroing the
-   smallest BatchNorm-scaled weights (keeping up to 8 per block), runs
+2. **Progressive dust-snapping + distillation fine-tuning (up to 15 stages x 4
+   epochs):** steps `K` down `[16000, 10000, 6500, 4500, 3200, 2300, 1700,
+   1400, 1150, 950, 800, 680, 580, 500, 430]` by zeroing the smallest
+   BatchNorm-scaled weights (keeping up to 8 per block), runs
    `cascade_and_fold`, fine-tunes surviving weights without hidden shrink on a
    50/50 blend of hinge loss and logit distillation from `base_model.pt`, and
-   refreshes BatchNorm running stats in float32.
+   refreshes BatchNorm running stats in float32. A stage that ends below the
+   floor gets 3 rescue epochs at half the learning rate.
 
 After every checkpoint it scores `public_test.npz` exactly as `check_part_c.py`
-does and saves the sparsest model with public accuracy `>= 0.976`.
+does and saves the sparsest model with public accuracy `>= 0.975`. When the
+head reads one pooled channel and its decision is a single threshold on it,
+the checkpoint is scored and saved with an equivalent 3-weight head
+(`compact_head`).
 
-Result (Kaggle T4, 1.52 h): **K = 1,564 of 24,373,088 weights (0.0064 %)**,
-public accuracy **97.77 %** (444 / 19,867 misclassified), both confirmed on CPU
-with `check_part_c.py`. Intermediate checkpoints of the same run reach 98.31 %
-at K = 4,465 and 98.15 % at K = 3,051. The submitted weight file is
-`kaggle/output/col774-a4c-v2/sparse_model.pt`.
+Result (Kaggle T4, 3.35 h): **K = 1,364 of 24,373,088 weights (0.0056 %)**,
+public accuracy **97.53 %** (491 / 19,867 misclassified), both confirmed on CPU
+with `check_part_c.py`. Intermediate checkpoints of the same run reach 98.38 %
+at K = 6,417, 98.30 % at K = 4,401 and 97.69 % at K = 1,555. The submitted
+weight file is `kaggle/output/col774-a4c-v3b/sparse_model.pt`.
 
-All six Kaggle runs in the report:
+All seven Kaggle runs in the report. Runs 1-4 used the earlier single-stage
+`training.py` (commit `9006c9a`); runs 5 and 6 used the two-stage script with
+the 7-target schedule, 3 epochs per stage, floor 0.976 and the earlier cascade
+(run 6 also before the fallback guard `best["stage"] != "dense"`); run 7 is
+the current script.
 
 | run | overrides |
 |---|---|
-| 1. pruning, 2 ep/stage | `{"lam_hidden": 0, "res_power": 0, "lam_bn": 0, "hinge_epochs": 1, "snap_targets": [], "stages": 24, "epochs_per_stage": 2, "finetune_epochs": 2, "target_acc": 0.975}` |
-| 2. plain shrink, lambda 5e-4 | `{"lam_hidden": 5e-4, "lr_min": 0, "res_power": 0, "lam_bn": 0, "snap_targets": [], "target_acc": 0.975}` |
-| 3. plain shrink, lambda 5e-3 | `{"lam_hidden": 5e-3, "lr_min": 0, "res_power": 0, "lam_bn": 0, "snap_targets": [], "target_acc": 0.975}` |
-| 4. pruning, 5 ep/stage | `{"lam_hidden": 0, "res_power": 0, "lam_bn": 0, "hinge_epochs": 1, "snap_targets": [], "stages": 24, "epochs_per_stage": 5, "finetune_epochs": 4, "target_acc": 0.975}` |
-| 5. res/BN shrink + cascade + snap/KD (final) | none |
+| 1. pruning, 2 ep/stage | `{"lam_hidden": 0, "hinge_epochs": 1, "stages": 24, "epochs_per_stage": 2, "finetune_epochs": 2}` |
+| 2. plain shrink, lambda 5e-4 | `{"lam_hidden": 5e-4}` |
+| 3. plain shrink, lambda 5e-3 | none |
+| 4. pruning, 5 ep/stage | `{"lam_hidden": 0, "hinge_epochs": 1, "stages": 24, "epochs_per_stage": 5, "finetune_epochs": 4}` |
+| 5. res/BN shrink + cascade + snap/KD | none (that script's defaults) |
 | 6. harsher shrink (lambda 7e-3) | `{"lam_hidden": 7e-3, "res_power": 0.35, "lam_bn": 1.5e-3, "snap_targets": [12000, 7500, 5000, 3400, 2300, 1600, 1100, 800]}` |
+| 7. longer snap schedule (final) | none (current defaults) |
+
+Runs 1-4 need `training.py` from commit `9006c9a`; the current script only
+has the two-stage method.
 
 `kaggle/push.sh` uploads `training.py` as a private dataset and pushes a
 script kernel that runs it on a T4; download the results with

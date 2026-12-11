@@ -279,8 +279,9 @@ C_RUNS = [("prune2_progress.json", "1. pruning, 2 ep/stage", MUTED, "-"),
           ("shrink5e-4_progress.json", r"2. plain shrink, $\lambda_{hid}=5\cdot10^{-4}$", YELLOW, "-"),
           ("shrink5e-3_progress.json", r"3. plain shrink, $\lambda_{hid}=5\cdot10^{-3}$", ORANGE, "-"),
           ("prune5_progress.json", "4. pruning, 5 ep/stage", AQUA, "-"),
-          ("v2_progress.json", "5. res/BN shrink + cascade + snap/KD (final)", BLUE, "-"),
-          ("v2_agg_progress.json", r"6. harsher shrink ($\lambda_{hid}=7\cdot10^{-3}$)", INK2, "--")]
+          ("v2_progress.json", "5. res/BN shrink + cascade + snap/KD", BLUE, "--"),
+          ("v2_agg_progress.json", r"6. harsher shrink ($\lambda_{hid}=7\cdot10^{-3}$)", INK2, "--"),
+          ("v3_progress.json", "7. longer snap schedule (final)", BLUE, "-")]
 
 
 def fig_c_search():
@@ -293,7 +294,7 @@ def fig_c_search():
                 marker="o", ms=2.4, lw=1.15, label=label)
     ax.set_ylim(91.5, 99.3)  # collapses and early harsh-shrink dips below 91.5 % are off-axis
     ax.axhline(97.0, color=INK2, lw=0.9, ls="--", zorder=1.8, label="gate, 97 %")
-    ax.axhline(97.6, color=INK2, lw=0.9, ls=":", zorder=1.8, label="selection floor, 97.6 %")
+    ax.axhline(97.5, color=INK2, lw=0.9, ls=":", zorder=1.8, label="selection floor (run 7), 97.5 %")
     fig.legend(loc="outside lower center", ncol=3)
     ax.set_xscale("log")
     ax.invert_xaxis()

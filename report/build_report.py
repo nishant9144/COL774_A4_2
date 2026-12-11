@@ -139,9 +139,10 @@ C_RUNS = [("prune2_progress.json", "1. magnitude pruning, 2 ep/stage"),
           ("shrink5e-4_progress.json", r"2. plain shrink, $\lambda_{\mathrm{hidden}} = 5\cdot10^{-4}$"),
           ("shrink5e-3_progress.json", r"3. plain shrink, $\lambda_{\mathrm{hidden}} = 5\cdot10^{-3}$"),
           ("prune5_progress.json", "4. magnitude pruning, 5 ep/stage"),
-          ("v2_progress.json", r"\textbf{5. res/BN shrink + snap/KD (final)}"),
-          ("v2_agg_progress.json", r"6. harsher shrink ($\lambda_{\mathrm{hidden}} = 7\cdot10^{-3}$)")]
-C_FINAL = "v2_progress.json"
+          ("v2_progress.json", r"5. res/BN shrink + snap/KD"),
+          ("v2_agg_progress.json", r"6. harsher shrink ($\lambda_{\mathrm{hidden}} = 7\cdot10^{-3}$)"),
+          ("v3_progress.json", r"\textbf{7. longer snap schedule (final)}")]
+C_FINAL = "v3_progress.json"
 
 
 def c_runs():
@@ -150,11 +151,14 @@ def c_runs():
 
 
 def checkpoint(stage):
-    """'stage18.1' -> 'stage 18.1', 'hinge.10' -> 'epoch 10', 'snap7.bn' -> 'snap 7 (BN)'."""
+    """'stage18.1' -> 'stage 18.1', 'hinge.10' -> 'epoch 10', 'snap7.bn' -> 'snap 7 (BN)',
+    'snap9r.3' -> 'snap 9 rescue 3'."""
     if stage == "dense":
         return "dense (fallback)"
     if stage.endswith(".bn"):
         return stage[:-3].replace("snap", "snap ") + " (BN)"
+    if stage.startswith("snap") and "r." in stage:
+        return stage.replace("snap", "snap ").replace("r.", " rescue ")
     return (stage.replace("hinge.", "epoch ").replace("finetune.", "fine-tune ")
             .replace("stage", "stage ").replace("snap", "snap "))
 
@@ -182,7 +186,14 @@ def fmt_nz_pct(k, tot):
 def t_c_progress():
     hist = {h["stage"]: h for h in load(f"c/{C_FINAL}")["history"]}
     stage1 = ["dense", "hinge.1", "hinge.3", "hinge.5", "hinge.8", "hinge.10"]
-    stage2 = [f"snap{i}.bn" for i in range(1, 8) if f"snap{i}.bn" in hist]
+    best = load(f"c/{C_FINAL}")["best"]["stage"]
+    stage2 = []
+    for i in range(1, 30):
+        for s in (f"snap{i}.bn", f"snap{i}r.3"):
+            if s in hist and hist[s]["K"] > 0:
+                stage2.append(s)
+        if best.startswith(f"snap{i}.") and best not in stage2:
+            stage2.insert(len(stage2) - 1, best)
     rows = []
     for s in stage1:
         h = hist[s]

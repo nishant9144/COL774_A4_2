@@ -1,0 +1,23 @@
+[{"stream_name":"stdout","time":121.457172533,"data":"teacher      cached 162,770 pairs  0.03 h\n"}
+,{"stream_name":"stdout","time":150.136135967,"data":"dense        acc 0.9870  K 24,373,088  0.04 h\n"}
+,{"stream_name":"stdout","time":307.044374515,"data":"hinge.1      acc 0.8924  K    781,456  0.08 h\n"}
+,{"stream_name":"stdout","time":471.827777761,"data":"hinge.2      acc 0.8822  K    151,855  0.13 h\n"}
+,{"stream_name":"stdout","time":640.336843014,"data":"hinge.3      acc 0.8980  K     74,272  0.17 h\n"}
+,{"stream_name":"stdout","time":801.595318844,"data":"hinge.4      acc 0.9331  K     46,486  0.22 h\n"}
+,{"stream_name":"stdout","time":960.655383797,"data":"hinge.5      acc 0.9312  K     30,117  0.26 h\n"}
+,{"stream_name":"stdout","time":1119.450009302,"data":"hinge.6      acc 0.9168  K     22,059  0.31 h\n"}
+,{"stream_name":"stdout","time":1277.986874045,"data":"hinge.7      acc 0.9522  K     16,873  0.35 h\n"}
+,{"stream_name":"stdout","time":1436.849815953,"data":"hinge.8      acc 0.9471  K     12,899  0.39 h\n"}
+,{"stream_name":"stdout","time":1602.574157568,"data":"hinge.9      acc 0.9582  K     11,256  0.44 h\n"}
+,{"stream_name":"stdout","time":1767.30224258,"data":"hinge.10     acc 0.9460  K     10,198  0.49 h\n"}
+,{"stream_name":"stdout","time":1917.773846562,"data":"snap2.1      acc 0.5743  K          0  0.53 h\n"}
+,{"stream_name":"stdout","time":2063.919894233,"data":"snap2.2      acc 0.5743  K          0  0.57 h\n"}
+,{"stream_name":"stdout","time":2209.37166137,"data":"snap2.3      acc 0.5743  K          0  0.61 h\n"}
+,{"stream_name":"stdout","time":2234.359722694,"data":"snap2.bn     acc 0.5743  K          0  0.62 h\n"}
+,{"stream_name":"stderr","time":2242.155727752,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":2242.155760341,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":2242.435429349,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":2242.435456974,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":2243.293470805,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":2244.306170879,"data":"[NbConvertApp] Writing 274902 bytes to __results__.html\n"}
+]

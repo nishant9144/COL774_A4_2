@@ -1,0 +1,57 @@
+[{"stream_name":"stdout","time":97.206580589,"data":"dense        acc 0.9870  K 24,373,088  0.02 h\n"}
+,{"stream_name":"stdout","time":228.749084098,"data":"hinge.1      acc 0.9879  K 24,373,076  0.06 h\n"}
+,{"stream_name":"stdout","time":358.598245081,"data":"stage1.1     acc 0.9863  K 21,460,404  0.10 h\n"}
+,{"stream_name":"stdout","time":487.500551865,"data":"stage1.2     acc 0.9873  K 21,460,386  0.13 h\n"}
+,{"stream_name":"stdout","time":617.328990172,"data":"stage2.1     acc 0.9861  K 18,790,299  0.17 h\n"}
+,{"stream_name":"stdout","time":745.551838921,"data":"stage2.2     acc 0.9881  K 18,790,287  0.20 h\n"}
+,{"stream_name":"stdout","time":874.973832691,"data":"stage3.1     acc 0.9876  K 16,352,225  0.24 h\n"}
+,{"stream_name":"stdout","time":1002.944009109,"data":"stage3.2     acc 0.9879  K 16,352,214  0.28 h\n"}
+,{"stream_name":"stdout","time":1132.035139567,"data":"stage4.1     acc 0.9869  K 14,135,626  0.31 h\n"}
+,{"stream_name":"stdout","time":1259.571500446,"data":"stage4.2     acc 0.9882  K 14,135,621  0.35 h\n"}
+,{"stream_name":"stdout","time":1388.562515716,"data":"stage5.1     acc 0.9864  K 12,247,336  0.38 h\n"}
+,{"stream_name":"stdout","time":1516.108301598,"data":"stage5.2     acc 0.9877  K 12,247,331  0.42 h\n"}
+,{"stream_name":"stdout","time":1645.099674302,"data":"stage6.1     acc 0.9873  K 10,501,439  0.45 h\n"}
+,{"stream_name":"stdout","time":1772.645560553,"data":"stage6.2     acc 0.9875  K 10,501,438  0.49 h\n"}
+,{"stream_name":"stdout","time":1901.297679148,"data":"stage7.1     acc 0.9872  K  8,882,979  0.53 h\n"}
+,{"stream_name":"stdout","time":2028.954201174,"data":"stage7.2     acc 0.9874  K  8,882,978  0.56 h\n"}
+,{"stream_name":"stdout","time":2157.655197892,"data":"stage8.1     acc 0.9865  K  7,426,554  0.60 h\n"}
+,{"stream_name":"stdout","time":2285.420875652,"data":"stage8.2     acc 0.9873  K  7,426,553  0.63 h\n"}
+,{"stream_name":"stdout","time":2414.059522241,"data":"stage9.1     acc 0.9863  K  6,136,341  0.67 h\n"}
+,{"stream_name":"stdout","time":2541.746676253,"data":"stage9.2     acc 0.9864  K  6,136,340  0.70 h\n"}
+,{"stream_name":"stdout","time":2670.151177218,"data":"stage10.1    acc 0.9866  K  5,008,127  0.74 h\n"}
+,{"stream_name":"stdout","time":2797.94967473,"data":"stage10.2    acc 0.9872  K  5,008,126  0.77 h\n"}
+,{"stream_name":"stderr","time":2798.725637632,"data":"/kaggle/src/script.py:167: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":2798.725699754,"data":"  sched.step()\n"}
+,{"stream_name":"stdout","time":2926.221088137,"data":"stage11.1    acc 0.9851  K  4,028,161  0.81 h\n"}
+,{"stream_name":"stdout","time":3053.84803609,"data":"stage11.2    acc 0.9859  K  4,028,160  0.85 h\n"}
+,{"stream_name":"stdout","time":3181.827124373,"data":"stage12.1    acc 0.9845  K  3,186,164  0.88 h\n"}
+,{"stream_name":"stdout","time":3309.474682272,"data":"stage12.2    acc 0.9853  K  3,186,164  0.92 h\n"}
+,{"stream_name":"stdout","time":3437.578001366,"data":"stage13.1    acc 0.9856  K  2,472,408  0.95 h\n"}
+,{"stream_name":"stdout","time":3565.204009203,"data":"stage13.2    acc 0.9859  K  2,472,408  0.99 h\n"}
+,{"stream_name":"stdout","time":3693.221586358,"data":"stage14.1    acc 0.9839  K  1,876,313  1.02 h\n"}
+,{"stream_name":"stdout","time":3821.001735033,"data":"stage14.2    acc 0.9856  K  1,876,312  1.06 h\n"}
+,{"stream_name":"stdout","time":3949.54058792,"data":"stage15.1    acc 0.9830  K  1,387,503  1.09 h\n"}
+,{"stream_name":"stdout","time":4077.739537037,"data":"stage15.2    acc 0.9846  K  1,387,503  1.13 h\n"}
+,{"stream_name":"stdout","time":4206.179269517,"data":"stage16.1    acc 0.9821  K    995,890  1.17 h\n"}
+,{"stream_name":"stdout","time":4334.342850021,"data":"stage16.2    acc 0.9832  K    995,890  1.20 h\n"}
+,{"stream_name":"stdout","time":4462.786576208,"data":"stage17.1    acc 0.9796  K    691,181  1.24 h\n"}
+,{"stream_name":"stdout","time":4590.942016016,"data":"stage17.2    acc 0.9814  K    691,179  1.27 h\n"}
+,{"stream_name":"stdout","time":4719.589155996,"data":"stage18.1    acc 0.9758  K    462,761  1.31 h\n"}
+,{"stream_name":"stdout","time":4847.715462009,"data":"stage18.2    acc 0.9775  K    462,761  1.34 h\n"}
+,{"stream_name":"stdout","time":4975.761290109,"data":"stage19.1    acc 0.9696  K    299,359  1.38 h\n"}
+,{"stream_name":"stdout","time":5103.203975005,"data":"stage19.2    acc 0.9718  K    299,358  1.41 h\n"}
+,{"stream_name":"stdout","time":5230.157830983,"data":"stage20.1    acc 0.9652  K    189,828  1.45 h\n"}
+,{"stream_name":"stdout","time":5356.663779314,"data":"stage20.2    acc 0.9697  K    189,826  1.49 h\n"}
+,{"stream_name":"stdout","time":5483.298300829,"data":"stage21.1    acc 0.9597  K    123,389  1.52 h\n"}
+,{"stream_name":"stdout","time":5609.610273464,"data":"stage21.2    acc 0.9655  K    123,387  1.56 h\n"}
+,{"stream_name":"stdout","time":5733.660542883,"data":"stage22.1    acc 0.5743  K     89,267  1.59 h\n"}
+,{"stream_name":"stdout","time":5857.064302405,"data":"stage22.2    acc 0.5743  K     89,267  1.62 h\n"}
+,{"stream_name":"stdout","time":5980.373153378,"data":"finetune.1   acc 0.5743  K     89,266  1.66 h\n"}
+,{"stream_name":"stdout","time":6103.831795337,"data":"finetune.2   acc 0.9412  K     89,266  1.69 h\n"}
+,{"stream_name":"stderr","time":6112.153394171,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":6112.153421616,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":6112.459713909,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":6112.459735243,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":6113.339813924,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":6114.480250358,"data":"[NbConvertApp] Writing 331998 bytes to __results__.html\n"}
+]

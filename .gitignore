@@ -1,17 +1,13 @@
 __pycache__/
 *.pyc
-# course material and data stay out of the repo
-*.pdf
-*.npz
-*.npy
-*.pt
-*.zip
-data/
-runs/
-checker_material/
-kaggle/build/
-kaggle/output/
 .DS_Store
-# the report: its PDF and figures are kept
-!report/report.pdf
-!report/figures/*.pdf
+.idea/
+
+# Datasets are large and are not redistributed here.
+/data/
+/dataset_a4p2.zip
+/synthetic_binary/
+/runs/smoke/**/*.npz
+
+# Trained sparse models are 98 MB each, close to GitHub's 100 MB file limit.
+sparse_model.pt

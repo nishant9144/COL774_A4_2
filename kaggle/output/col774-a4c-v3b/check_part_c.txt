@@ -1,0 +1,23 @@
+images 19867 (cpu, 423 s)
+A (accuracy)          = 0.9753   (491 misclassified)
+K (non-zero weights)  = 1,364 of 24,373,088 (0.01%)
+gate A >= 0.97 on the private test set (data.npz here is public_test.npz)
+  features.Conv2d_1a_3x3          51 /         864 non-zero
+  features.Conv2d_2a_3x3          41 /       9,216 non-zero
+  features.Conv2d_2b_3x3          90 /      18,432 non-zero
+  features.Conv2d_3b_1x1          55 /       5,120 non-zero
+  features.Conv2d_4a_3x3         162 /     138,240 non-zero
+  features.Mixed_5b              215 /     254,976 non-zero
+  features.Mixed_5c              186 /     276,480 non-zero
+  features.Mixed_5d              182 /     284,160 non-zero
+  features.Mixed_6a               33 /   1,152,000 non-zero
+  features.Mixed_6b              115 /   1,294,336 non-zero
+  features.Mixed_6c               63 /   1,687,552 non-zero
+  features.Mixed_6d               32 /   1,687,552 non-zero
+  features.Mixed_6e               11 /   2,138,112 non-zero
+  features.Mixed_7a               13 /   1,695,744 non-zero
+  features.Mixed_7b               46 /   5,038,080 non-zero
+  features.Mixed_7c               19 /   6,070,272 non-zero
+  head.0                          24 /   2,097,152 non-zero
+  head.3                          24 /     524,288 non-zero
+  head.5                           2 /         512 non-zero
